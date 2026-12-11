@@ -1,0 +1,442 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bible reading guide</title>
+<meta name="claude:search" content="An interactive branching chart of all 73 books of the Catholic Bible, from Genesis to the Apocalypse, with each book placed below the books it presupposes. Click a book to see a summary, what to read first and why, and what it leads to; mark books as read to see which are ready next. Dark poster style with gold and vermilion connecting lines, like a reading-order flowchart or skill tree, plus a suggested reading route in twelve stages.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=EB+Garamond:ital,wght@0,400;0,500;0,600;0,700;1,400;1,500&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday study, with the weight of a printed poster
+   IDEA a black-vellum book of hours turned into a reading chart: gold rules for what must come first, vermilion rubrics for what helps
+   PICTURE the branching chart itself: 73 books, the narrative spine down the middle, prophets and letters fanning out below
+   COLOUR ink-black ground, parchment text, gold leaf, vermilion, lapis for what a book opens
+   TYPE Cinzel (Roman inscriptional capitals) for titles + EB Garamond for everything else
+   LAYOUT laptop: slim title band, chart fills the screen, details slide over its right side; phone: chart box, details as a bottom sheet */
+:root{color-scheme:dark;--bg:#0f0f11;--bg2:#151517;--card:#1b1a18;--cardnt:#181a1f;--edge:#3a3731;--ink:#efe6d1;--mute:#a8a090;--gold:#d3ad57;--gold2:#f2cf78;--verm:#e2643c;--lapis:#8aaaea;--readbg:#2a2415}
+:root[data-theme=light],:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;background:var(--bg);color:var(--ink)}
+body{font:17px/1.55 "EB Garamond",Garamond,"Times New Roman",serif;overflow-x:clip}
+button,input{font:inherit;color:inherit}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+</style>
+</head>
+<body>
+
+<style>
+.top{display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 28px;align-items:center;padding:16px max(3vw,16px) 12px;border-bottom:1px solid #26241f}
+.top h1{font:700 clamp(28px,3.2vw,42px)/1.05 Cinzel,"Trajan Pro",serif;color:var(--gold);margin:0;letter-spacing:.01em;white-space:nowrap}
+.top p{grid-column:1/-1;margin:0;color:var(--mute);max-width:none}
+.ctl{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center;justify-content:flex-end}
+.seg{display:inline-flex;border:1px solid var(--edge);border-radius:8px;overflow:hidden}
+.seg button{background:none;border:0;padding:8px 12px;min-height:40px;cursor:pointer;color:var(--mute)}
+.seg button[aria-pressed=true]{background:#2a2619;color:var(--gold2)}
+.tog{display:inline-flex;gap:8px;align-items:center;cursor:pointer;color:var(--mute);min-height:40px}
+.tog input{width:18px;height:18px;accent-color:var(--verm)}
+.find{width:13em;background:var(--bg2);border:1px solid var(--edge);border-radius:8px;padding:8px 10px;min-height:40px;font-size:16px}
+.find:focus,.seg button:focus-visible,.btn:focus-visible,.bk:focus-visible,.ref:focus-visible{outline:2px solid var(--gold2);outline-offset:2px}
+.prog{color:var(--mute);font-size:16px;white-space:nowrap}
+.prog b{color:var(--gold2);font-weight:600}
+.btn{background:#211f1a;border:1px solid var(--edge);border-radius:8px;padding:7px 12px;min-height:40px;cursor:pointer}
+.btn:hover{border-color:var(--gold)}
+.small{font-size:15px;color:var(--mute)}
+@media(max-width:1100px){.top{grid-template-columns:minmax(0,1fr)}.top h1{white-space:normal}.ctl{justify-content:flex-start}}
+@media(max-width:700px){.top{padding-top:12px;gap:8px}.seg button{padding:6px 10px;min-height:44px;font-size:15px}.tog{font-size:15px}.find{width:100%}.top p{font-size:15px;line-height:1.4}}
+</style>
+<header class="top">
+ <h1>Bible reading guide</h1>
+ <div class="ctl">
+  <span class="seg" role="group" aria-label="Book names"><button id="nmDR" aria-pressed="true">Douay-Rheims names</button><button id="nmMod" aria-pressed="false">Modern names</button></span>
+  <label class="tog"><input type="checkbox" id="showRec"> Show all ‘helps to have read’ links</label>
+  <input class="find" id="find" list="bookList" placeholder="Find a book" aria-label="Find a book">
+  <datalist id="bookList"></datalist>
+  <span class="prog" id="prog"></span>
+  <span id="clearWrap"></span>
+ </div>
+ <p>All 73 books of the Catholic canon, each placed below the books it presupposes. Select a book to see what to read first and why, and what it leads to.</p>
+</header>
+
+<style>
+.chart{position:relative;height:clamp(520px,82svh,1200px);border-bottom:1px solid #26241f;background:radial-gradient(ellipse at 50% 0%,#17161a 0%,var(--bg) 60%)}
+.vp{position:absolute;inset:0;overflow:auto;cursor:grab;overscroll-behavior:contain;scrollbar-color:#3a3731 transparent}
+.vp.drag{cursor:grabbing}
+.sizer{position:relative;margin:0 auto}
+.stage{position:absolute;left:0;top:0;transform-origin:0 0}
+.stage svg{position:absolute;left:0;top:0;overflow:visible;pointer-events:none}
+.halo{fill:none;stroke:var(--bg);stroke-width:7;stroke-linejoin:round}
+.e{fill:none;stroke:var(--gold);stroke-width:2;stroke-linejoin:round;opacity:.86;transition:opacity .2s}
+.h{fill:none;stroke:var(--verm);stroke-width:1.7;stroke-dasharray:6 5;display:none}
+.showrec .h{display:inline;opacity:.5}
+.focus .e{opacity:.09}
+.focus .halo{opacity:.4}
+.focus .e.on{opacity:1;stroke:var(--gold2);stroke-width:2.6}
+.focus .e.kid{opacity:1;stroke:var(--lapis);stroke-width:2.2}
+.focus .h{display:none}
+.focus .h.on{display:inline;opacity:1;stroke-width:2}
+.bk{position:absolute;display:flex;flex-direction:column;justify-content:space-between;text-align:left;padding:7px 9px 6px 10px;border-radius:7px;background:var(--card);border:1px solid var(--edge);color:var(--ink);cursor:pointer;transition:opacity .2s,border-color .2s,box-shadow .2s}
+.bk.nt{background:var(--cardnt)}
+.bk:hover{border-color:var(--gold)}
+.bk .nm{font:600 19px/1.05 "EB Garamond",serif;white-space:nowrap;overflow:hidden}
+.bk .nm.wrap{white-space:normal;font-size:16px}
+.bk .mt{display:flex;justify-content:space-between;align-items:center;gap:6px;font-size:14px;color:var(--mute);line-height:1}
+.bk .alt{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.bk .ch{flex:none;min-width:21px;height:21px;padding:0 5px;border-radius:11px;border:1px solid #4a463d;display:inline-grid;place-items:center;font-size:13px;color:var(--ink)}
+.bk.ready{border-color:var(--gold);box-shadow:0 0 0 1px rgba(211,173,87,.5),0 0 16px rgba(211,173,87,.28)}
+.bk.read{background:var(--readbg);border-color:#6b5a2c}
+.bk.read .nm::before{content:"✓ ";color:var(--gold2)}
+.focus .bk{opacity:.24;box-shadow:none}
+.focus .bk.sel,.focus .bk.anc,.focus .bk.rec,.focus .bk.kid{opacity:1}
+.focus .bk.anc{border-color:var(--gold)}
+.focus .bk.rec{border:1.5px dashed var(--verm)}
+.focus .bk.kid{border-color:var(--lapis)}
+.focus .bk.sel{border:2px solid var(--gold2);box-shadow:0 0 0 4px rgba(242,207,120,.18),0 0 24px rgba(242,207,120,.25)}
+.lab{position:absolute;color:var(--mute);font:italic 400 17px/1.3 "EB Garamond",serif}
+.lab b{font-style:normal;font-weight:600;color:var(--ink)}
+.start{position:absolute;font:700 34px/1 Cinzel,serif;color:var(--gold);letter-spacing:.02em;text-align:center;white-space:nowrap}
+.start small{display:block;font:italic 400 16px/1.2 "EB Garamond",serif;color:var(--mute);letter-spacing:0;margin-top:6px}
+.key{position:absolute;padding:18px 20px;border:1px solid #2b2924;border-radius:10px;background:rgba(21,21,23,.82)}
+.key h2{font:700 20px/1.1 Cinzel,serif;color:var(--gold);margin:0 0 12px}
+.key ul{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+.key li{display:grid;grid-template-columns:64px minmax(0,1fr);gap:12px;align-items:center;font-size:16px;line-height:1.35}
+.key p{margin:14px 0 0;font-size:16px;line-height:1.4;color:var(--mute)}
+.sw{height:0;border-top:2.4px solid var(--gold)}
+.sw.r{border-top:2px dashed var(--verm)}
+.sw.l{border-top-color:var(--lapis)}
+.swb{justify-self:center;width:24px;height:24px;border-radius:12px;border:1px solid #4a463d;display:grid;place-items:center;font-size:13px}
+.swg{width:58px;height:24px;border-radius:5px;border:1px solid var(--gold);box-shadow:0 0 12px rgba(211,173,87,.35)}
+.zoom{position:absolute;left:12px;bottom:12px;display:flex;gap:6px;z-index:3}
+.zoom .btn{min-width:44px;min-height:44px;background:rgba(27,26,24,.92)}
+.hint{position:absolute;right:14px;bottom:14px;z-index:3;font-size:15px;color:var(--mute);background:rgba(21,21,23,.88);border:1px solid #2b2924;border-radius:8px;padding:6px 10px;max-width:48ch}
+</style>
+<section class="chart" id="chart" aria-label="Chart of the books and their prerequisites">
+ <div class="vp" id="vp">
+  <div class="sizer" id="sizer">
+   <div class="stage" id="stage"></div>
+  </div>
+ </div>
+ <div class="zoom">
+  <button class="btn" id="zOut" aria-label="Zoom out">−</button>
+  <button class="btn" id="zIn" aria-label="Zoom in">+</button>
+  <button class="btn" id="zFit">Whole chart</button>
+  <button class="btn" id="zTop">Start</button>
+ </div>
+ <div class="hint" id="hint">Drag to move around. Ctrl or ⌘ with the wheel, or the buttons, to zoom.</div>
+</section>
+
+<style>
+.panel{position:absolute;z-index:5;top:0;right:0;bottom:0;width:min(400px,100%);overflow:auto;background:#141416;border-left:1px solid #2e2b25;padding:20px 22px 28px;box-shadow:-18px 0 40px rgba(0,0,0,.45)}
+.panel[hidden]{display:none}
+.panel h2{font:700 30px/1.05 Cinzel,serif;color:var(--gold2);margin:0 40px 6px 0;text-wrap:balance}
+.panel .sub{color:var(--mute);margin:0 0 12px;font-size:16px}
+.panel h3{font:600 15px/1.2 "EB Garamond",serif;color:var(--gold);margin:20px 0 6px;letter-spacing:.02em}
+.panel h3.r{color:var(--verm)}
+.panel h3.l{color:var(--lapis)}
+.panel p.desc{margin:10px 0 0}
+.panel ul{margin:0;padding:0;list-style:none;display:grid;gap:10px}
+.panel li{line-height:1.45}
+.x{position:absolute;top:12px;right:12px;width:44px;height:44px;border-radius:22px;border:1px solid var(--edge);background:#1d1c1a;cursor:pointer;font-size:22px;line-height:1}
+.ref{background:none;border:0;padding:0;color:var(--gold2);cursor:pointer;text-decoration:underline;text-decoration-color:rgba(242,207,120,.35);text-underline-offset:3px;font:inherit}
+li .ref.lead{font-weight:600;text-decoration:none}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{display:inline-flex;align-items:center;border:1px solid var(--edge);border-radius:16px;background:#1b1a18;overflow:hidden}
+.chip .go{background:none;border:0;padding:5px 10px;min-height:34px;cursor:pointer}
+.chip.done{border-color:#6b5a2c;background:var(--readbg)}
+.chip.done .go::before{content:"✓ ";color:var(--gold2)}
+.chip .tk{border:0;border-left:1px solid var(--edge);background:none;min-width:36px;min-height:34px;cursor:pointer;color:var(--mute)}
+.chip .tk[aria-pressed=true]{color:var(--gold2)}
+.mark{margin-top:4px}
+.mark[aria-pressed=true]{background:#2d2614;border-color:var(--gold);color:var(--gold2)}
+@media(max-width:700px){
+ .panel{position:fixed;top:auto;left:0;right:0;width:auto;max-height:66svh;border-left:0;border-top:1px solid #3a3731;border-radius:14px 14px 0 0;box-shadow:0 -18px 40px rgba(0,0,0,.55)}
+ .panel h2{font-size:25px}
+ .hint{display:none}
+}
+</style>
+<aside class="panel" id="panel" hidden aria-live="polite"></aside>
+
+<style>
+.band{padding:clamp(28px,4vw,56px) max(4vw,16px)}
+.band h2{font:700 clamp(24px,2.6vw,32px)/1.1 Cinzel,serif;color:var(--gold);margin:0 0 8px}
+.band>p{max-width:70ch;color:var(--mute);margin:0 0 22px}
+.stages{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,360px),1fr));gap:14px}
+.stage-c{border:1px solid #2b2924;border-radius:10px;padding:14px 16px 16px;background:#141416}
+.stage-c h3{margin:0;font:600 19px/1.25 "EB Garamond",serif}
+.stage-c h3 span{font-family:Cinzel,serif;color:var(--gold);margin-right:8px}
+.stage-c .meta{margin:2px 0 10px;color:var(--mute);font-size:15px}
+.about{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:20px 48px;max-width:1240px}
+.about h3{font:600 19px/1.3 "EB Garamond",serif;color:var(--gold2);margin:0 0 6px}
+.about p{margin:0 0 12px;max-width:68ch}
+.src{font-size:16px;color:var(--mute);max-width:1240px}
+.src li{margin-bottom:4px}
+</style>
+<section class="band" id="route">
+ <h2>A suggested route</h2>
+ <p>Twelve stages that keep every ‘read first’ link in order and move between the Old and New Testaments, so the Gospels and the letters come early rather than after forty books. Tick books here or in the chart; the totals are approximate reading times at 200 words a minute.</p>
+ <ol class="stages" id="stages"></ol>
+</section>
+
+<section class="band" style="padding-top:8px">
+ <h2>How the links were chosen</h2>
+ <div class="about">
+  <div>
+   <h3>Read first</h3>
+   <p>A gold line means the lower book continues, retells or argues from the upper one, so that reading it without the upper book means missing much of its meaning. Each book shows only its direct links; selecting it lights up the whole chain above it, and the number on its card counts the books in that chain.</p>
+   <h3>Helps to have read</h3>
+   <p>A dashed vermilion link marks background that explains particular allusions without being needed to follow the book. These are hidden until you select a book or switch them all on, so that the main paths stay readable.</p>
+   <h3>Why the Old Testament comes first so often</h3>
+   <p>The order follows the principle stated by St Augustine (Quaestiones in Heptateuchum, II.73): the New Testament lies hidden in the Old, and the Old is made plain in the New. So most New Testament books sit below the Old Testament books they quote, while Mark, John and the letters of John can be read early.</p>
+  </div>
+  <div>
+   <h3>Canon, names and numbering</h3>
+   <p>The chart has the 73 books listed by the Council of Trent, Session IV (D 784). Names, chapter counts and references follow the Douay-Rheims, with psalms in the Vulgate numbering and the Hebrew number in brackets. The switch at the top changes book names only; references keep the Douay-Rheims numbering.</p>
+   <h3>What the order is not</h3>
+   <p>Position shows what a book presupposes, not when it was written. Mark appears early because it explains itself to readers new to the Scriptures, not as a claim about which Gospel came first.</p>
+   <h3>Your marks</h3>
+   <p id="saveNote">Books you mark as read are kept in this browser.</p>
+  </div>
+ </div>
+</section>
+
+<section class="band" style="padding-top:8px">
+ <h2>References</h2>
+ <ol class="src">
+  <li>Council of Trent, Session IV, Decree on the Canonical Scriptures (D 784): the canon of 73 books, including Hebrews among the fourteen epistles of St Paul.</li>
+  <li>Council of Trent, Session XIV, Doctrine on Extreme Unction, ch. 1 (D 908 = DS 1695): James 5:14–15.</li>
+  <li>Council of Trent, Session XXII, Doctrine on the Sacrifice of the Mass, ch. 1 (D 939 = DS 1742): Malachias 1:11.</li>
+  <li>St Augustine, Quaestiones in Heptateuchum, II.73; De cura pro mortuis gerenda, 1.3 (2 Machabees 12).</li>
+  <li>St Irenaeus, Adversus Haereses, III.1.1; Eusebius, Historia Ecclesiastica, III.39.15 (Papias) and VI.14.7 (Clement of Alexandria).</li>
+  <li>St Jerome, Prologue to Isaias; Commentary on Daniel, on 11:21; with Bishop Challoner's note at Daniel 11:21.</li>
+  <li>St Bernard of Clairvaux, Sermones super Cantica Canticorum; St John of the Cross, Spiritual Canticle.</li>
+  <li>Roman Missal: Gradual of the Immaculate Conception (Judith 13:23; 15:10), Epistle of Ash Wednesday (Joel 2), Epistles of the Christmas Masses (Titus 2–3), sequence Dies irae (Sophonias 1:15); Roman Breviary, Tenebrae (Lamentations).</li>
+ </ol>
+</section>
+
+<script>
+/*DATA*/
+/*LAYOUT*/
+/*ROUTE*/
+{
+const G={PX:160,PY:112,CW:140,CH:64,ML:36,MT:96};
+const W=G.ML+12*G.PX+40,H=G.MT+15*G.PY+30;
+const R=makeRouter(G);
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const by={};BOOKS.forEach(b=>{by[b.id]=b;b.kids=[];b.recKids=[];});
+BOOKS.forEach(b=>{b.req.forEach(([p])=>by[p].kids.push(b.id));b.rec.forEach(([p])=>by[p].recKids.push(b.id));});
+const ROUTE=STAGES.flatMap(s=>s.b),at={};ROUTE.forEach((id,i)=>at[id]=i);
+const anc={};const A=id=>{if(anc[id])return anc[id];const s=new Set();by[id].req.forEach(([p])=>{s.add(p);A(p).forEach(x=>s.add(x));});return anc[id]=s;};
+BOOKS.forEach(b=>A(b.id));
+const SEC={law:"The Law",hist:"History",wis:"Wisdom",proph:"Prophets",gosp:"Gospels and Acts",epis:"Letters",apoc:"Prophecy"};
+const mins=b=>b.w/200;
+const fmt=m=>{m=Math.max(5,Math.round(m/5)*5);if(m<60)return "about "+m+" min";const h=Math.floor(m/60),r=Math.round((m-h*60)/10)*10;return "about "+h+" h"+(r?" "+r+" min":"");};
+const fmtH=m=>"about "+Math.round(m/60)+" h";
+let names="dr",sel=null,showRec=false,read=new Set(),scale=1;
+const nm=b=>names==="dr"?b.n:(b.m||b.n);
+const alt=b=>{if(!b.m||b.m===b.n)return "";return names==="dr"?b.m:b.n;};
+// {id} and {id ref} in text become book names; linked versions select the book
+const rich=(t,link)=>esc(t).replace(/\{([a-z0-9]+)(?: ([^}]+))?\}/g,(m,id,ref)=>{const b=by[id];if(!b)return m;const s=esc(nm(b))+(ref?" "+ref:"");return link?`<button class="ref" data-go="${id}">${s}</button>`:s;});
+
+// ---------- chart ----------
+const stage=$("#stage"),sizer=$("#sizer"),vp=$("#vp"),chart=$("#chart");
+stage.style.width=W+"px";stage.style.height=H+"px";
+const nodes=BOOKS.map(b=>({id:b.id,x:POS[b.id][0],y:POS[b.id][1]}));
+const npos={};nodes.forEach(n=>npos[n.id]=n);
+const E=[],HE=[];
+BOOKS.forEach(b=>{b.req.forEach(([p])=>E.push({from:p,to:b.id,...(HINTS[p+">"+b.id]||{})}));b.rec.forEach(([p])=>HE.push({from:p,to:b.id}));});
+const routesE=R.plan(nodes,E),routesH=R.plan(nodes,HE);
+const pathD=pts=>{if(pts.length<3)return "M"+pts.map(p=>p.join(" ")).join("L");let d="M"+pts[0].join(" ");
+ for(let i=1;i<pts.length-1;i++){const [ax,ay]=pts[i-1],[bx,by_]=pts[i],[cx,cy]=pts[i+1];
+  const l1=Math.hypot(bx-ax,by_-ay),l2=Math.hypot(cx-bx,cy-by_),r=Math.min(8,l1/2,l2/2);
+  if(r<1){d+="L"+bx+" "+by_;continue;}
+  const p1=[bx-(bx-ax)/l1*r,by_-(by_-ay)/l1*r],p2=[bx+(cx-bx)/l2*r,by_+(cy-by_)/l2*r];
+  d+="L"+p1.join(" ")+"Q"+bx+" "+by_+" "+p2.join(" ");}
+ return d+"L"+pts[pts.length-1].join(" ");};
+let svg=`<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" aria-hidden="true"><g id="gh">`;
+routesH.forEach((r,i)=>{svg+=`<path class="h" data-f="${r.e.from}" data-t="${r.e.to}" d="${pathD(r.pts)}"/>`;});
+svg+=`</g><g id="ge">`;
+routesE.forEach(r=>{const d=pathD(r.pts);svg+=`<path class="halo" d="${d}"/><path class="e" data-f="${r.e.from}" data-t="${r.e.to}" d="${d}"/>`;});
+svg+=`</g></svg>`;
+const px=n=>R.cx(n)-G.CW/2,py=n=>R.cy(n)-G.CH/2;
+let cards="";
+BOOKS.forEach(b=>{const n=npos[b.id];cards+=`<button class="bk ${b.t==="NT"?"nt":""}" data-id="${b.id}" style="left:${px(n)}px;top:${py(n)}px;width:${G.CW}px;height:${G.CH}px"><span class="nm"></span><span class="mt"><span class="alt"></span>${A(b.id).size?`<span class="ch" title="Books in its chain of prerequisites">${A(b.id).size}</span>`:""}</span></button>`;});
+const cell=(c,r)=>({x:G.ML+c*G.PX,y:G.MT+r*G.PY});
+const L=(c,r,w,dy,html,cls)=>{const p=cell(c,r);return `<div class="${cls||"lab"}" style="left:${p.x+10}px;top:${p.y+dy}px;width:${w}px">${html}</div>`;};
+const gen=npos.gen;
+let labels=`<div class="start" style="left:${R.cx(gen)-150}px;top:22px;width:300px">Start here<small>Genesis needs no other book</small></div>`;
+labels+=`<div class="lab" style="left:${G.ML+10}px;top:${G.MT-6}px;width:${4*G.PX-20}px"><b>No prerequisites.</b> Read at any time.</div>`;
+labels+=L(11,2,G.PX-14,22,`<b>Short books</b> that need only the Law`);
+labels+=`<div class="key" style="left:${G.ML+8*G.PX+8}px;top:${G.MT+3*G.PY+34}px;width:${4*G.PX-36}px"><h2>Key</h2><ul>
+ <li><span class="sw"></span><span><b>Read first.</b> The lower book depends on the upper one.</span></li>
+ <li><span class="sw r"></span><span><b>Helps to have read.</b> Shown when you select a book, or with the switch above.</span></li>
+ <li><span class="sw l"></span><span>When a book is selected: the books it opens the way to.</span></li>
+ <li><span class="swb">9</span><span>How many books lie in its whole chain of prerequisites.</span></li>
+ <li><span class="swg"></span><span>Ready: every book it needs is marked read.</span></li>
+</ul><p>Select any book for its summary, the reason for each link, and a button to mark it read. Esc clears the selection.</p></div>`;
+labels+=`<div class="lab" id="noteG" style="left:${G.ML+24}px;top:${G.MT+5*G.PY+16}px;width:${3*G.PX-40}px"></div>`;
+labels+=`<div class="lab" id="noteP" style="left:${G.ML+6*G.PX+14}px;top:${G.MT+9*G.PY+30}px;width:${6*G.PX-40}px"></div>`;
+labels+=`<div class="lab" id="noteL" style="left:${G.ML+24}px;top:${G.MT+9*G.PY+12}px;width:${2*G.PX-34}px;font-size:16px"></div>`;
+stage.innerHTML=svg+labels+cards;
+const cardEl={};stage.querySelectorAll(".bk").forEach(el=>cardEl[el.dataset.id]=el);
+const eEls=[...stage.querySelectorAll("path.e")],hEls=[...stage.querySelectorAll("path.h")];
+
+function paintNames(){
+ BOOKS.forEach(b=>{const el=cardEl[b.id];const n=nm(b);const s=el.querySelector(".nm");s.textContent=n;s.classList.toggle("wrap",n.split(" ").length>2);s.style.fontSize="";
+  const a=alt(b);el.querySelector(".alt").textContent=a?a:b.ch+(b.ch===1?" chapter":" chapters");
+  el.setAttribute("aria-label",n+(a?" ("+a+")":"")+", "+(A(b.id).size?A(b.id).size+" books before it":"no prerequisites"));});
+ $("#noteG").innerHTML="<b>Gospels.</b> "+rich("{mark} and {john} can be read early. {matt} and {luke} presuppose God's promise to David in {2sam 7}, and {acts} follows {luke}.");
+ $("#noteP").innerHTML="<b>The prophets.</b> "+rich("Every prophet except {jonah} comes after {2kgs}, which tells the history they speak to.");
+ $("#noteL").innerHTML="<b>The letters.</b> "+rich("Most come after {acts}, which introduces the apostles and churches they address.");
+ $("#bookList").innerHTML=BOOKS.map(b=>`<option value="${esc(nm(b))}">`).join("")+BOOKS.filter(b=>alt(b)).map(b=>`<option value="${esc(alt(b))}">`).join("");
+}
+
+// shrink a name until it fits its card, whatever font the browser ends up using
+function fitNames(){
+ BOOKS.forEach(b=>{const s=cardEl[b.id].querySelector(".nm");s.style.fontSize="";let f=parseFloat(getComputedStyle(s).fontSize),lim=s.classList.contains("wrap")?2.2*f:1.4*f;
+  for(let i=0;i<14&&(s.scrollWidth>s.clientWidth+1||s.scrollHeight>lim);i++){f-=0.5;s.style.fontSize=f+"px";}});
+}
+function paintState(){
+ BOOKS.forEach(b=>{const el=cardEl[b.id];const isRead=read.has(b.id);
+  el.classList.toggle("read",isRead);
+  el.classList.toggle("ready",!isRead&&b.req.every(([p])=>read.has(p)));});
+ const m=BOOKS.filter(b=>read.has(b.id)).reduce((s,b)=>s+mins(b),0),all=BOOKS.reduce((s,b)=>s+mins(b),0);
+ $("#prog").innerHTML=read.size?`<b>${read.size}</b> of 73 read · about ${Math.round(m/60)} of ${Math.round(all/60)} hours`:`<b>0</b> of 73 read · about ${Math.round(all/60)} hours in all`;
+ $("#clearWrap").innerHTML=read.size?`<button class="btn" id="clr">Clear marks</button>`:"";
+ const c=$("#clr");if(c)c.onclick=askClear;
+ paintRoute();if(sel)paintPanel();
+}
+function askClear(){
+ $("#clearWrap").innerHTML=`<span class="small">Clear all ${read.size} marks?</span> <button class="btn" id="clrY">Clear</button> <button class="btn" id="clrN">Keep</button>`;
+ $("#clrY").onclick=()=>{const ids=[...read];read=new Set();ids.forEach(id=>store.put(id,false));saveLocal();paintState();};
+ $("#clrN").onclick=paintState;
+}
+
+// ---------- selection ----------
+function focusOn(id){
+ sel=id;const b=by[id];
+ chart.classList.toggle("focus",!!id);
+ BOOKS.forEach(x=>{const el=cardEl[x.id];el.classList.remove("sel","anc","rec","kid");el.setAttribute("aria-pressed","false");});
+ eEls.forEach(p=>p.classList.remove("on","kid"));hEls.forEach(p=>p.classList.remove("on"));
+ if(!id){$("#panel").hidden=true;setScale(scale,0,0);return;}
+ const ch=A(id);
+ cardEl[id].classList.add("sel");cardEl[id].setAttribute("aria-pressed","true");
+ ch.forEach(a=>cardEl[a].classList.add("anc"));
+ b.rec.forEach(([p])=>{if(!ch.has(p))cardEl[p].classList.add("rec");});
+ b.kids.forEach(k=>cardEl[k].classList.add("kid"));
+ eEls.forEach(p=>{const f=p.dataset.f,t=p.dataset.t;if((t===id||ch.has(t))&&ch.has(f))p.classList.add("on");else if(f===id)p.classList.add("kid");});
+ hEls.forEach(p=>{if(p.dataset.t===id)p.classList.add("on");});
+ paintPanel();$("#panel").hidden=false;setScale(scale,0,0);
+}
+function chipHTML(id){const b=by[id],r=read.has(id);return `<span class="chip${r?" done":""}"><button class="go" data-go="${id}">${esc(nm(b))}</button><button class="tk" data-tick="${id}" aria-pressed="${r}" aria-label="${r?"Unmark":"Mark"} ${esc(nm(b))} as read">✓</button></span>`;}
+function paintPanel(){
+ const b=by[sel];if(!b)return;const a=alt(b),ch=[...A(sel)].sort((x,y)=>at[x]-at[y]);const r=read.has(sel);
+ let h=`<button class="x" id="px" aria-label="Close">×</button><h2>${esc(nm(b))}</h2>`;
+ h+=`<p class="sub">${a?esc(a)+(names==="dr"?" in modern Bibles":" in the Douay-Rheims")+" · ":""}${b.t==="OT"?"Old":"New"} Testament · ${SEC[b.s]} · ${b.ch} ${b.ch===1?"chapter":"chapters"} · ${fmt(mins(b))}</p>`;
+ h+=`<button class="btn mark" data-tick="${b.id}" aria-pressed="${r}">${r?"✓ Marked as read":"Mark as read"}</button>`;
+ h+=`<p class="desc">${rich(b.d,true)}</p>`;
+ if(b.req.length)h+=`<h3>Read first</h3><ul>${b.req.map(([p,t])=>`<li><button class="ref lead" data-go="${p}">${esc(nm(by[p]))}</button>${read.has(p)?" ✓":""}. ${rich(t,true)}</li>`).join("")}</ul>`;
+ else h+=`<h3>Read first</h3><p class="small" style="margin:0">Nothing: this book can be read at any time.</p>`;
+ if(b.rec.length)h+=`<h3 class="r">Helps to have read</h3><ul>${b.rec.map(([p,t])=>`<li><button class="ref lead" data-go="${p}">${esc(nm(by[p]))}</button>${read.has(p)?" ✓":""}. ${rich(t,true)}</li>`).join("")}</ul>`;
+ if(ch.length)h+=`<h3>Whole chain: ${ch.length} ${ch.length===1?"book":"books"}, ${fmt(ch.reduce((s,x)=>s+mins(by[x]),0))}</h3><div class="chips">${ch.map(chipHTML).join("")}</div>`;
+ if(b.kids.length)h+=`<h3 class="l">Opens the way to</h3><div class="chips">${b.kids.slice().sort((x,y)=>at[x]-at[y]).map(chipHTML).join("")}</div>`;
+ if(b.recKids.length)h+=`<h3 class="r">Also background for</h3><div class="chips">${b.recKids.slice().sort((x,y)=>at[x]-at[y]).map(chipHTML).join("")}</div>`;
+ const p=$("#panel");const top=p.scrollTop;p.innerHTML=h;p.scrollTop=top;
+ $("#px").onclick=()=>focusOn(null);
+}
+
+// ---------- route ----------
+function paintRoute(){
+ $("#stages").innerHTML=STAGES.map((s,i)=>{const m=s.b.reduce((t,id)=>t+mins(by[id]),0),done=s.b.filter(id=>read.has(id)).length;
+  return `<li class="stage-c"><h3><span>${i+1}</span>${esc(s.t)}</h3><p class="meta">${s.b.length} books · ${fmt(m)} · ${done} of ${s.b.length} read</p><div class="chips">${s.b.map(chipHTML).join("")}</div></li>`;}).join("");
+}
+
+// ---------- events ----------
+document.addEventListener("click",e=>{
+ const t=e.target.closest("[data-tick],[data-go],.bk");if(!t)return;
+ if(t.dataset.tick){toggleRead(t.dataset.tick);return;}
+ if(t.dataset.go){focusOn(t.dataset.go);reveal(t.dataset.go,!t.closest(".panel"));return;}
+ if(t.classList.contains("bk")){if(moved)return;focusOn(t.dataset.id===sel?null:t.dataset.id);}
+});
+document.addEventListener("keydown",e=>{if(e.key==="Escape"&&sel)focusOn(null);});
+$("#nmDR").onclick=()=>setNames("dr");$("#nmMod").onclick=()=>setNames("mod");
+function setNames(v){names=v;$("#nmDR").setAttribute("aria-pressed",v==="dr");$("#nmMod").setAttribute("aria-pressed",v==="mod");try{localStorage.setItem("brg-names",v);}catch(e){}paintNames();paintState();fitNames();}
+$("#showRec").onchange=e=>{showRec=e.target.checked;chart.classList.toggle("showrec",showRec);};
+$("#find").addEventListener("change",e=>{const q=e.target.value.trim().toLowerCase();if(!q)return;
+ const b=BOOKS.find(b=>b.n.toLowerCase()===q||(b.m||"").toLowerCase()===q)||BOOKS.find(b=>b.n.toLowerCase().startsWith(q)||(b.m||"").toLowerCase().startsWith(q));
+ if(b){focusOn(b.id);reveal(b.id,true);e.target.value="";e.target.blur();}});
+
+// ---------- pan and zoom ----------
+// room beside the chart for the details panel, so any card can be scrolled clear of it
+const padR=()=>(!$("#panel").hidden&&innerWidth>700)?$("#panel").offsetWidth:0;
+const padB=()=>(!$("#panel").hidden&&innerWidth<=700)?$("#panel").offsetHeight:60;
+function setScale(s,ax,ay){
+ s=Math.min(1.6,Math.max(0.25,s));const old=scale;
+ const ox=(vp.scrollLeft+ax)/old,oy=(vp.scrollTop+ay)/old;
+ scale=s;stage.style.transform=`scale(${s})`;sizer.style.width=(W*s+padR())+"px";sizer.style.height=(H*s+padB())+"px";
+ vp.scrollLeft=ox*s-ax;vp.scrollTop=oy*s-ay;
+}
+const startScale=()=>Math.min(1,Math.max(0.5,vp.clientWidth/W));
+function goStart(){setScale(startScale(),0,0);const g=npos.gen;vp.scrollTo({left:Math.max(0,R.cx(g)*scale-vp.clientWidth/2),top:0});}
+function reveal(id,scrollPage){
+ if(scrollPage)chart.scrollIntoView({behavior:"smooth",block:"nearest"});
+ const n=npos[id],panelW=($("#panel").hidden||innerWidth<=700)?0:$("#panel").offsetWidth;
+ const sheet=innerWidth<=700?$("#panel").offsetHeight||0:0;
+ vp.scrollTo({left:R.cx(n)*scale-(vp.clientWidth-panelW)/2,top:R.cy(n)*scale-(vp.clientHeight-sheet)/2,behavior:"smooth"});
+}
+$("#zIn").onclick=()=>setScale(scale*1.2,vp.clientWidth/2,vp.clientHeight/2);
+$("#zOut").onclick=()=>setScale(scale/1.2,vp.clientWidth/2,vp.clientHeight/2);
+$("#zFit").onclick=()=>{setScale(Math.min(vp.clientWidth/W,vp.clientHeight/H),0,0);vp.scrollTo(0,0);};
+$("#zTop").onclick=goStart;
+vp.addEventListener("wheel",e=>{if(!(e.ctrlKey||e.metaKey))return;e.preventDefault();const r=vp.getBoundingClientRect();setScale(scale*Math.exp(-e.deltaY*0.0022),e.clientX-r.left,e.clientY-r.top);},{passive:false});
+let drag=null,moved=false;
+vp.addEventListener("pointerdown",e=>{if(e.pointerType!=="mouse"||e.button!==0)return;drag={x:e.clientX,y:e.clientY,l:vp.scrollLeft,t:vp.scrollTop};moved=false;});
+addEventListener("pointermove",e=>{if(!drag)return;const dx=e.clientX-drag.x,dy=e.clientY-drag.y;if(!moved&&Math.hypot(dx,dy)>5){moved=true;vp.classList.add("drag");}if(moved){vp.scrollLeft=drag.l-dx;vp.scrollTop=drag.t-dy;}});
+addEventListener("pointerup",e=>{if(!drag)return;const wasMoved=moved;drag=null;vp.classList.remove("drag");
+ if(!wasMoved&&!e.target.closest(".bk,.key,.lab a")&&e.target.closest("#vp")&&sel)focusOn(null);
+ setTimeout(()=>{moved=false;},0);});
+
+// ---------- marks: kept in this browser, and in the viewer's account where the page allows it ----------
+function saveLocal(){try{localStorage.setItem("brg-read",JSON.stringify([...read]));}catch(e){}}
+function loadLocal(){try{const v=JSON.parse(localStorage.getItem("brg-read")||"[]");if(Array.isArray(v))return new Set(v.filter(id=>by[id]));}catch(e){}return new Set();}
+let store={kind:"local",put:()=>{}};
+function toggleRead(id){const on=!read.has(id);on?read.add(id):read.delete(id);saveLocal();store.put(id,on);paintState();}
+async function connectAccount(){
+ try{
+  const c=window.claude;if(!c||!c.use)return;
+  const [db,user]=await Promise.all([c.use("db"),c.use("user")]);if(!db||!user)return;
+  const uid=await user.id();if(!uid)return;
+  const base="data/users/"+uid;
+  let first=true;
+  db.collection(base).onSnapshot(snap=>{
+   if(snap.metadata&&snap.metadata.fromCache)return;
+   const s=new Set();snap.docs.forEach(d=>{const v=d.data();if(v&&v.read&&by[v.book])s.add(v.book);});
+   if(first){first=false;const local=loadLocal();const extra=[...local].filter(id=>!s.has(id));
+    store={kind:"db",put:(id,on)=>{const d=db.doc(base+"/b_"+id);(on?d.set({book:id,read:true,at:Date.now()}):d.delete()).catch(()=>{$("#saveNote").textContent="Your account did not accept the last change; your marks are still kept in this browser.";});}};
+    $("#saveNote").textContent="Books you mark as read are saved to your account, so they follow you to other devices, and are also kept in this browser.";
+    if(extra.length&&!s.size){read=local;paintState();offerCopy(extra);return;}
+   }
+   read=s;saveLocal();paintState();
+  },()=>{});
+ }catch(e){}
+}
+function offerCopy(ids){
+ const w=$("#clearWrap");w.innerHTML=`<span class="small">${ids.length} marks are only in this browser.</span> <button class="btn" id="cpy">Save them to my account</button>`;
+ $("#cpy").onclick=()=>{ids.forEach(id=>store.put(id,true));paintState();};
+}
+
+// ---------- start ----------
+try{const v=localStorage.getItem("brg-names");if(v==="mod")names="mod";}catch(e){}
+$("#nmDR").setAttribute("aria-pressed",names==="dr");$("#nmMod").setAttribute("aria-pressed",names==="mod");
+read=loadLocal();
+paintNames();paintState();fitNames();
+if(document.fonts&&document.fonts.ready)document.fonts.ready.then(fitNames);
+requestAnimationFrame(goStart);
+addEventListener("resize",()=>{if(scale<startScale()*0.5)goStart();});
+setTimeout(()=>{const h=$("#hint");if(h)h.remove();},9000);
+connectAccount();
+}
+</script>
+</body>
+</html>

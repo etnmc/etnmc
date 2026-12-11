@@ -43,3 +43,11 @@ node test/core.test.js     # should end with ALL OK
 ## Disclaimer
 
 Not affiliated with or endorsed by Casio Computer Co., Ltd. Product names are trademarks of their owners.
+
+## Bible reading guide
+
+Interactive chart of the 73 books of the Catholic Bible, each placed below the books it presupposes.
+
+Live page: https://etnmc.github.io/etnmc/bible-reading-guide/
+
+The site files are in `bible-reading-guide/`. The editing notes are in the README of the same folder on `main`.

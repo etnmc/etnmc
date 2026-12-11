@@ -1,0 +1,903 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bible reading guide</title>
+<meta name="claude:search" content="An interactive branching chart of all 73 books of the Catholic Bible, from Genesis to the Apocalypse, with each book placed below the books it presupposes. Click a book to see a summary, what to read first and why, and what it leads to; mark books as read to see which are ready next. Dark poster style with gold and vermilion connecting lines, like a reading-order flowchart or skill tree, plus a suggested reading route in twelve stages.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=EB+Garamond:ital,wght@0,400;0,500;0,600;0,700;1,400;1,500&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday study, with the weight of a printed poster
+   IDEA a black-vellum book of hours turned into a reading chart: gold rules for what must come first, vermilion rubrics for what helps
+   PICTURE the branching chart itself: 73 books, the narrative spine down the middle, prophets and letters fanning out below
+   COLOUR ink-black ground, parchment text, gold leaf, vermilion, lapis for what a book opens
+   TYPE Cinzel (Roman inscriptional capitals) for titles + EB Garamond for everything else
+   LAYOUT laptop: slim title band, chart fills the screen, details slide over its right side; phone: chart box, details as a bottom sheet */
+:root{color-scheme:dark;--bg:#0f0f11;--bg2:#151517;--card:#1b1a18;--cardnt:#181a1f;--edge:#3a3731;--ink:#efe6d1;--mute:#a8a090;--gold:#d3ad57;--gold2:#f2cf78;--verm:#e2643c;--lapis:#8aaaea;--readbg:#2a2415}
+:root[data-theme=light],:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;background:var(--bg);color:var(--ink)}
+body{font:17px/1.55 "EB Garamond",Garamond,"Times New Roman",serif;overflow-x:clip}
+button,input{font:inherit;color:inherit}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+</style>
+</head>
+<body>
+
+<style>
+.top{display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 28px;align-items:center;padding:16px max(3vw,16px) 12px;border-bottom:1px solid #26241f}
+.top h1{font:700 clamp(28px,3.2vw,42px)/1.05 Cinzel,"Trajan Pro",serif;color:var(--gold);margin:0;letter-spacing:.01em;white-space:nowrap}
+.top p{grid-column:1/-1;margin:0;color:var(--mute);max-width:none}
+.ctl{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center;justify-content:flex-end}
+.seg{display:inline-flex;border:1px solid var(--edge);border-radius:8px;overflow:hidden}
+.seg button{background:none;border:0;padding:8px 12px;min-height:40px;cursor:pointer;color:var(--mute)}
+.seg button[aria-pressed=true]{background:#2a2619;color:var(--gold2)}
+.tog{display:inline-flex;gap:8px;align-items:center;cursor:pointer;color:var(--mute);min-height:40px}
+.tog input{width:18px;height:18px;accent-color:var(--verm)}
+.find{width:13em;background:var(--bg2);border:1px solid var(--edge);border-radius:8px;padding:8px 10px;min-height:40px;font-size:16px}
+.find:focus,.seg button:focus-visible,.btn:focus-visible,.bk:focus-visible,.ref:focus-visible{outline:2px solid var(--gold2);outline-offset:2px}
+.prog{color:var(--mute);font-size:16px;white-space:nowrap}
+.prog b{color:var(--gold2);font-weight:600}
+.btn{background:#211f1a;border:1px solid var(--edge);border-radius:8px;padding:7px 12px;min-height:40px;cursor:pointer}
+.btn:hover{border-color:var(--gold)}
+.small{font-size:15px;color:var(--mute)}
+@media(max-width:1100px){.top{grid-template-columns:minmax(0,1fr)}.top h1{white-space:normal}.ctl{justify-content:flex-start}}
+@media(max-width:700px){.top{padding-top:12px;gap:8px}.seg button{padding:6px 10px;min-height:44px;font-size:15px}.tog{font-size:15px}.find{width:100%}.top p{font-size:15px;line-height:1.4}}
+</style>
+<header class="top">
+ <h1>Bible reading guide</h1>
+ <div class="ctl">
+  <span class="seg" role="group" aria-label="Book names"><button id="nmDR" aria-pressed="true">Douay-Rheims names</button><button id="nmMod" aria-pressed="false">Modern names</button></span>
+  <label class="tog"><input type="checkbox" id="showRec"> Show all ‘helps to have read’ links</label>
+  <input class="find" id="find" list="bookList" placeholder="Find a book" aria-label="Find a book">
+  <datalist id="bookList"></datalist>
+  <span class="prog" id="prog"></span>
+  <span id="clearWrap"></span>
+ </div>
+ <p>All 73 books of the Catholic canon, each placed below the books it presupposes. Select a book to see what to read first and why, and what it leads to.</p>
+</header>
+
+<style>
+.chart{position:relative;height:clamp(520px,82svh,1200px);border-bottom:1px solid #26241f;background:radial-gradient(ellipse at 50% 0%,#17161a 0%,var(--bg) 60%)}
+.vp{position:absolute;inset:0;overflow:auto;cursor:grab;overscroll-behavior:contain;scrollbar-color:#3a3731 transparent}
+.vp.drag{cursor:grabbing}
+.sizer{position:relative;margin:0 auto}
+.stage{position:absolute;left:0;top:0;transform-origin:0 0}
+.stage svg{position:absolute;left:0;top:0;overflow:visible;pointer-events:none}
+.halo{fill:none;stroke:var(--bg);stroke-width:7;stroke-linejoin:round}
+.e{fill:none;stroke:var(--gold);stroke-width:2;stroke-linejoin:round;opacity:.86;transition:opacity .2s}
+.h{fill:none;stroke:var(--verm);stroke-width:1.7;stroke-dasharray:6 5;display:none}
+.showrec .h{display:inline;opacity:.5}
+.focus .e{opacity:.09}
+.focus .halo{opacity:.4}
+.focus .e.on{opacity:1;stroke:var(--gold2);stroke-width:2.6}
+.focus .e.kid{opacity:1;stroke:var(--lapis);stroke-width:2.2}
+.focus .h{display:none}
+.focus .h.on{display:inline;opacity:1;stroke-width:2}
+.bk{position:absolute;display:flex;flex-direction:column;justify-content:space-between;text-align:left;padding:7px 9px 6px 10px;border-radius:7px;background:var(--card);border:1px solid var(--edge);color:var(--ink);cursor:pointer;transition:opacity .2s,border-color .2s,box-shadow .2s}
+.bk.nt{background:var(--cardnt)}
+.bk:hover{border-color:var(--gold)}
+.bk .nm{font:600 19px/1.05 "EB Garamond",serif;white-space:nowrap;overflow:hidden}
+.bk .nm.wrap{white-space:normal;font-size:16px}
+.bk .mt{display:flex;justify-content:space-between;align-items:center;gap:6px;font-size:14px;color:var(--mute);line-height:1}
+.bk .alt{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.bk .ch{flex:none;min-width:21px;height:21px;padding:0 5px;border-radius:11px;border:1px solid #4a463d;display:inline-grid;place-items:center;font-size:13px;color:var(--ink)}
+.bk.ready{border-color:var(--gold);box-shadow:0 0 0 1px rgba(211,173,87,.5),0 0 16px rgba(211,173,87,.28)}
+.bk.read{background:var(--readbg);border-color:#6b5a2c}
+.bk.read .nm::before{content:"✓ ";color:var(--gold2)}
+.focus .bk{opacity:.24;box-shadow:none}
+.focus .bk.sel,.focus .bk.anc,.focus .bk.rec,.focus .bk.kid{opacity:1}
+.focus .bk.anc{border-color:var(--gold)}
+.focus .bk.rec{border:1.5px dashed var(--verm)}
+.focus .bk.kid{border-color:var(--lapis)}
+.focus .bk.sel{border:2px solid var(--gold2);box-shadow:0 0 0 4px rgba(242,207,120,.18),0 0 24px rgba(242,207,120,.25)}
+.lab{position:absolute;color:var(--mute);font:italic 400 17px/1.3 "EB Garamond",serif}
+.lab b{font-style:normal;font-weight:600;color:var(--ink)}
+.start{position:absolute;font:700 34px/1 Cinzel,serif;color:var(--gold);letter-spacing:.02em;text-align:center;white-space:nowrap}
+.start small{display:block;font:italic 400 16px/1.2 "EB Garamond",serif;color:var(--mute);letter-spacing:0;margin-top:6px}
+.key{position:absolute;padding:18px 20px;border:1px solid #2b2924;border-radius:10px;background:rgba(21,21,23,.82)}
+.key h2{font:700 20px/1.1 Cinzel,serif;color:var(--gold);margin:0 0 12px}
+.key ul{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+.key li{display:grid;grid-template-columns:64px minmax(0,1fr);gap:12px;align-items:center;font-size:16px;line-height:1.35}
+.key p{margin:14px 0 0;font-size:16px;line-height:1.4;color:var(--mute)}
+.sw{height:0;border-top:2.4px solid var(--gold)}
+.sw.r{border-top:2px dashed var(--verm)}
+.sw.l{border-top-color:var(--lapis)}
+.swb{justify-self:center;width:24px;height:24px;border-radius:12px;border:1px solid #4a463d;display:grid;place-items:center;font-size:13px}
+.swg{width:58px;height:24px;border-radius:5px;border:1px solid var(--gold);box-shadow:0 0 12px rgba(211,173,87,.35)}
+.zoom{position:absolute;left:12px;bottom:12px;display:flex;gap:6px;z-index:3}
+.zoom .btn{min-width:44px;min-height:44px;background:rgba(27,26,24,.92)}
+.hint{position:absolute;right:14px;bottom:14px;z-index:3;font-size:15px;color:var(--mute);background:rgba(21,21,23,.88);border:1px solid #2b2924;border-radius:8px;padding:6px 10px;max-width:48ch}
+</style>
+<section class="chart" id="chart" aria-label="Chart of the books and their prerequisites">
+ <div class="vp" id="vp">
+  <div class="sizer" id="sizer">
+   <div class="stage" id="stage"></div>
+  </div>
+ </div>
+ <div class="zoom">
+  <button class="btn" id="zOut" aria-label="Zoom out">−</button>
+  <button class="btn" id="zIn" aria-label="Zoom in">+</button>
+  <button class="btn" id="zFit">Whole chart</button>
+  <button class="btn" id="zTop">Start</button>
+ </div>
+ <div class="hint" id="hint">Drag to move around. Ctrl or ⌘ with the wheel, or the buttons, to zoom.</div>
+</section>
+
+<style>
+.panel{position:absolute;z-index:5;top:0;right:0;bottom:0;width:min(400px,100%);overflow:auto;background:#141416;border-left:1px solid #2e2b25;padding:20px 22px 28px;box-shadow:-18px 0 40px rgba(0,0,0,.45)}
+.panel[hidden]{display:none}
+.panel h2{font:700 30px/1.05 Cinzel,serif;color:var(--gold2);margin:0 40px 6px 0;text-wrap:balance}
+.panel .sub{color:var(--mute);margin:0 0 12px;font-size:16px}
+.panel h3{font:600 15px/1.2 "EB Garamond",serif;color:var(--gold);margin:20px 0 6px;letter-spacing:.02em}
+.panel h3.r{color:var(--verm)}
+.panel h3.l{color:var(--lapis)}
+.panel p.desc{margin:10px 0 0}
+.panel ul{margin:0;padding:0;list-style:none;display:grid;gap:10px}
+.panel li{line-height:1.45}
+.x{position:absolute;top:12px;right:12px;width:44px;height:44px;border-radius:22px;border:1px solid var(--edge);background:#1d1c1a;cursor:pointer;font-size:22px;line-height:1}
+.ref{background:none;border:0;padding:0;color:var(--gold2);cursor:pointer;text-decoration:underline;text-decoration-color:rgba(242,207,120,.35);text-underline-offset:3px;font:inherit}
+li .ref.lead{font-weight:600;text-decoration:none}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{display:inline-flex;align-items:center;border:1px solid var(--edge);border-radius:16px;background:#1b1a18;overflow:hidden}
+.chip .go{background:none;border:0;padding:5px 10px;min-height:34px;cursor:pointer}
+.chip.done{border-color:#6b5a2c;background:var(--readbg)}
+.chip.done .go::before{content:"✓ ";color:var(--gold2)}
+.chip .tk{border:0;border-left:1px solid var(--edge);background:none;min-width:36px;min-height:34px;cursor:pointer;color:var(--mute)}
+.chip .tk[aria-pressed=true]{color:var(--gold2)}
+.mark{margin-top:4px}
+.mark[aria-pressed=true]{background:#2d2614;border-color:var(--gold);color:var(--gold2)}
+@media(max-width:700px){
+ .panel{position:fixed;top:auto;left:0;right:0;width:auto;max-height:66svh;border-left:0;border-top:1px solid #3a3731;border-radius:14px 14px 0 0;box-shadow:0 -18px 40px rgba(0,0,0,.55)}
+ .panel h2{font-size:25px}
+ .hint{display:none}
+}
+</style>
+<aside class="panel" id="panel" hidden aria-live="polite"></aside>
+
+<style>
+.band{padding:clamp(28px,4vw,56px) max(4vw,16px)}
+.band h2{font:700 clamp(24px,2.6vw,32px)/1.1 Cinzel,serif;color:var(--gold);margin:0 0 8px}
+.band>p{max-width:70ch;color:var(--mute);margin:0 0 22px}
+.stages{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,360px),1fr));gap:14px}
+.stage-c{border:1px solid #2b2924;border-radius:10px;padding:14px 16px 16px;background:#141416}
+.stage-c h3{margin:0;font:600 19px/1.25 "EB Garamond",serif}
+.stage-c h3 span{font-family:Cinzel,serif;color:var(--gold);margin-right:8px}
+.stage-c .meta{margin:2px 0 10px;color:var(--mute);font-size:15px}
+.about{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:20px 48px;max-width:1240px}
+.about h3{font:600 19px/1.3 "EB Garamond",serif;color:var(--gold2);margin:0 0 6px}
+.about p{margin:0 0 12px;max-width:68ch}
+.src{font-size:16px;color:var(--mute);max-width:1240px}
+.src li{margin-bottom:4px}
+</style>
+<section class="band" id="route">
+ <h2>A suggested route</h2>
+ <p>Twelve stages that keep every ‘read first’ link in order and move between the Old and New Testaments, so the Gospels and the letters come early rather than after forty books. Tick books here or in the chart; the totals are approximate reading times at 200 words a minute.</p>
+ <ol class="stages" id="stages"></ol>
+</section>
+
+<section class="band" style="padding-top:8px">
+ <h2>How the links were chosen</h2>
+ <div class="about">
+  <div>
+   <h3>Read first</h3>
+   <p>A gold line means the lower book continues, retells or argues from the upper one, so that reading it without the upper book means missing much of its meaning. Each book shows only its direct links; selecting it lights up the whole chain above it, and the number on its card counts the books in that chain.</p>
+   <h3>Helps to have read</h3>
+   <p>A dashed vermilion link marks background that explains particular allusions without being needed to follow the book. These are hidden until you select a book or switch them all on, so that the main paths stay readable.</p>
+   <h3>Why the Old Testament comes first so often</h3>
+   <p>The order follows the principle stated by St Augustine (Quaestiones in Heptateuchum, II.73): the New Testament lies hidden in the Old, and the Old is made plain in the New. So most New Testament books sit below the Old Testament books they quote, while Mark, John and the letters of John can be read early.</p>
+  </div>
+  <div>
+   <h3>Canon, names and numbering</h3>
+   <p>The chart has the 73 books listed by the Council of Trent, Session IV (D 784). Names, chapter counts and references follow the Douay-Rheims, with psalms in the Vulgate numbering and the Hebrew number in brackets. The switch at the top changes book names only; references keep the Douay-Rheims numbering.</p>
+   <h3>What the order is not</h3>
+   <p>Position shows what a book presupposes, not when it was written. Mark appears early because it explains itself to readers new to the Scriptures, not as a claim about which Gospel came first.</p>
+   <h3>Your marks</h3>
+   <p id="saveNote">Books you mark as read are kept in this browser.</p>
+  </div>
+ </div>
+</section>
+
+<section class="band" style="padding-top:8px">
+ <h2>References</h2>
+ <ol class="src">
+  <li>Council of Trent, Session IV, Decree on the Canonical Scriptures (D 784): the canon of 73 books, including Hebrews among the fourteen epistles of St Paul.</li>
+  <li>Council of Trent, Session XIV, Doctrine on Extreme Unction, ch. 1 (D 908 = DS 1695): James 5:14–15.</li>
+  <li>Council of Trent, Session XXII, Doctrine on the Sacrifice of the Mass, ch. 1 (D 939 = DS 1742): Malachias 1:11.</li>
+  <li>St Augustine, Quaestiones in Heptateuchum, II.73; De cura pro mortuis gerenda, 1.3 (2 Machabees 12).</li>
+  <li>St Irenaeus, Adversus Haereses, III.1.1; Eusebius, Historia Ecclesiastica, III.39.15 (Papias) and VI.14.7 (Clement of Alexandria).</li>
+  <li>St Jerome, Prologue to Isaias; Commentary on Daniel, on 11:21; with Bishop Challoner's note at Daniel 11:21.</li>
+  <li>St Bernard of Clairvaux, Sermones super Cantica Canticorum; St John of the Cross, Spiritual Canticle.</li>
+  <li>Roman Missal: Gradual of the Immaculate Conception (Judith 13:23; 15:10), Epistle of Ash Wednesday (Joel 2), Epistles of the Christmas Masses (Titus 2–3), sequence Dies irae (Sophonias 1:15); Roman Breviary, Tenebrae (Lamentations).</li>
+ </ol>
+</section>
+
+<script>
+// Book data for the reading guide. Names and references follow the Douay-Rheims.
+// req = read first (essential); rec = helps to have read (optional).
+// {id} or {id ref} in text is replaced with the book's name in the chosen naming.
+const BOOKS = [
+// ---------- THE LAW ----------
+{id:"gen",n:"Genesis",t:"OT",s:"law",ch:50,w:38300,x:7,y:0,
+ d:"Creation, the fall, Cain and Abel, the flood and Babel; then God's covenant with Abraham and the lives of Isaac, Jacob and Joseph. Every later book assumes its people and its promises, beginning with the promise that the woman ‘shall crush thy head’ (3:15).",
+ req:[],rec:[]},
+{id:"exod",n:"Exodus",t:"OT",s:"law",ch:40,w:32700,x:7,y:1,
+ d:"Israel enslaved in Egypt, the call of Moses at the burning bush (‘I AM WHO AM’, 3:14), the plagues, the Phase or Passover (12), the crossing of the Red Sea, the covenant and Law at Sinai, the golden calf, and the building of the tabernacle.",
+ req:[["gen","Opens with Jacob's family in Egypt, and God acts because he ‘remembered the covenant which he made with Abraham, Isaac, and Jacob’ (2:24)."]],rec:[]},
+{id:"lev",n:"Leviticus",t:"OT",s:"law",ch:27,w:24500,x:8,y:2,
+ d:"The laws of sacrifice, the consecration of Aaron and his sons, clean and unclean, the Day of Atonement (16), and the law of holiness: ‘be holy because I am holy’ (11:44). It can wait on a first pass, but {heb} and {ezek} depend on it.",
+ req:[["exod","Continues from the last chapter: the tabernacle has just been set up ({exod 40}), and the priesthood it regulates was instituted in {exod 28–29}."]],rec:[]},
+{id:"num",n:"Numbers",t:"OT",s:"law",ch:36,w:32900,x:7,y:2,
+ d:"The census and departure from Sinai, the spies and Israel's refusal to enter the land (13–14), forty years in the desert, the rebellion of Core (16), the brazen serpent (21:8–9), and Balaam's oracles, including ‘A star shall rise out of Jacob’ (24:17).",
+ req:[["exod","Picks up the journey where {exod} leaves it, at Sinai in the second year after the departure from Egypt (1:1)."]],
+ rec:[["lev","Assumes the sacrifices and priestly duties set out in {lev}."]]},
+{id:"deut",n:"Deuteronomy",t:"OT",s:"law",ch:34,w:28400,x:7,y:3,
+ d:"Moses' last speeches on the plains of Moab before the entry into Chanaan: the Shema (‘Hear, O Israel’, 6:4), the blessings and curses of the covenant (27–28), the promise of a prophet like Moses (18:15), and his death. Our Lord answers all three temptations in the desert with words from this book ({matt 4:4–10}).",
+ req:[["num","Moses' speeches review the desert journey ({deut 1–3}) and are given on the plains of Moab, where {num} ends."]],
+ rec:[["lev","Restates many laws of {lev}, such as clean and unclean foods ({deut 14}; {lev 11})."]]},
+// ---------- HISTORY ----------
+{id:"josh",n:"Josue",m:"Joshua",t:"OT",s:"hist",ch:24,w:18900,x:7,y:4,
+ d:"The crossing of the Jordan, the fall of Jericho, the conquest and division of Chanaan among the twelve tribes, and the renewal of the covenant at Sichem: ‘as for me and my house we will serve the Lord’ (24:15).",
+ req:[["deut","Begins with the death of Moses recorded at the end of {deut} ({deut 34}) and carries out its commands for the land."]],rec:[]},
+{id:"judg",n:"Judges",t:"OT",s:"hist",ch:21,w:18900,x:7,y:5,
+ d:"Israel's repeated cycle of idolatry, oppression, repentance and rescue under judges such as Debbora, Gedeon, Jephte and Samson, ending in civil war. Its refrain: ‘In those days there was no king in Israel, but every one did that which seemed right to himself’ (17:6).",
+ req:[["josh","Opens ‘After the death of Josue’ (1:1), with the conquest left unfinished."]],rec:[]},
+{id:"ruth",n:"Ruth",t:"OT",s:"hist",ch:4,w:2600,x:8,y:4,
+ d:"Noemi, widowed in Moab, returns to Bethlehem with her Moabite daughter-in-law Ruth (‘thy people shall be my people, and thy God my God’, 1:16), who marries Booz. Their great-grandson is David.",
+ req:[["deut","The plot turns on laws given in {deut}: gleaning ({deut 24:19}), a kinsman's duty to a widow ({deut 25:5–10}), and the exclusion of Moabites ({deut 23:3})."]],
+ rec:[["judg","Set ‘In the days of one of the judges’ (1:1); Ruth's faithfulness stands against the disorder of {judg}."]]},
+{id:"1sam",n:"1 Kings",m:"1 Samuel",t:"OT",s:"hist",ch:31,w:25100,x:7,y:6,
+ d:"Anna's prayer and the birth of Samuel, the fall of the house of Heli, the ark taken by the Philistines, Saul anointed and then rejected, and David's anointing, his victory over Goliath and his flight from Saul.",
+ req:[["judg","Samuel is the last of the judges, and Israel's demand for a king answers the disorder at the end of {judg}."]],
+ rec:[["ruth","{ruth} ends with David's genealogy, introducing the family whose story begins here."]]},
+{id:"2sam",n:"2 Kings",m:"2 Samuel",t:"OT",s:"hist",ch:24,w:20600,x:7,y:7,
+ d:"David's reign: Jerusalem made the capital, the ark brought up, God's promise of a house and a kingdom for ever (7), David's sin with Bethsabee and Nathan's rebuke (11–12), and Absalom's revolt. Chapter 7 is the source of the title ‘Son of David’.",
+ req:[["1sam","Continues directly from the death of Saul at the end of {1sam}."]],rec:[]},
+{id:"1kgs",n:"3 Kings",m:"1 Kings",t:"OT",s:"hist",ch:22,w:24500,x:7,y:8,
+ d:"Solomon's wisdom and the building of the Temple, his decline, the division of the kingdom under Roboam and Jeroboam, who sets up golden calves at Bethel and Dan (12:28–29), and Elias' contest with the prophets of Baal on Carmel (18).",
+ req:[["2sam","Opens with David's old age and Solomon's succession, completing the story of David's house."]],rec:[]},
+{id:"2kgs",n:"4 Kings",m:"2 Kings",t:"OT",s:"hist",ch:25,w:23500,x:7,y:9,
+ d:"Elias taken up and the miracles of Eliseus; the fall of the northern kingdom to Assyria (17); the reforms of Ezechias and Josias in Juda; the destruction of Jerusalem and the exile to Babylon (24–25). Almost every prophet presupposes this history.",
+ req:[["1kgs","Continues the history of the two kingdoms without a break."]],rec:[]},
+{id:"1chr",n:"1 Paralipomenon",m:"1 Chronicles",t:"OT",s:"hist",ch:29,w:20400,x:7,y:10,
+ d:"Genealogies from Adam to the return from exile (1–9), then David's reign retold with attention to the ark, the preparations for the Temple, and the order of priests, Levites and singers.",
+ req:[["2kgs","A retelling that assumes the reader knows the books of Kings. Its Greek name means ‘things left out’, and it passes over much that Kings reports."]],
+ rec:[["ps","The canticle sung when the ark was brought in (16:8–36) is drawn from Ps 104, 95 and 105 (Heb. 105, 96, 106)."]]},
+{id:"2chr",n:"2 Paralipomenon",m:"2 Chronicles",t:"OT",s:"hist",ch:36,w:26100,x:7,y:11,
+ d:"Solomon and the kings of Juda to the exile, each judged by his faithfulness to the Temple and the Law. It ends with the decree of Cyrus allowing the return, in the words that open {ezra}.",
+ req:[["1chr","The second half of the same work."]],rec:[]},
+{id:"ezra",n:"1 Esdras",m:"Ezra",t:"OT",s:"hist",ch:10,w:7400,x:7,y:10,
+ d:"The return from Babylon under the decree of Cyrus, the rebuilding of the altar and the Temple under Zorobabel and Josue the high priest, and the reforms of Esdras the scribe.",
+ req:[["2kgs","Begins where the account of the exile in {2kgs} ends."]],rec:[]},
+{id:"neh",n:"2 Esdras",m:"Nehemiah",t:"OT",s:"hist",ch:13,w:10500,x:7,y:11,
+ d:"Nehemias, cupbearer to the Persian king, rebuilds the walls of Jerusalem against opposition; Esdras reads the Law to the people (8) and the covenant is renewed. The Douay-Rheims calls it the second book of Esdras, also called Nehemias.",
+ req:[["ezra","Continues the account of the restored community in Jerusalem."]],rec:[]},
+{id:"tob",n:"Tobias",m:"Tobit",t:"OT",s:"hist",ch:14,w:5500,x:9,y:4,
+ d:"Tobias, a devout Israelite exiled in Ninive, is blinded; his son travels with the angel Raphael, marries Sara after the devil Asmodeus is driven away, and returns to cure his father. A family story of prayer, fasting and almsgiving (12:8) and of God's providence.",
+ req:[["deut","Tobias' piety (tithes, alms, burying the dead, marrying within his people) and his prayers about exile and return follow the Law as {deut} gives it ({deut 28–30})."]],
+ rec:[["2kgs","The Assyrian deportation of the northern tribes ({2kgs 17}) is the setting."]]},
+{id:"jdt",n:"Judith",t:"OT",s:"hist",ch:16,w:7500,x:10,y:2,
+ d:"When Holofernes, Nabuchodonosor's general, besieges Bethulia, the widow Judith goes into his camp and beheads him. The praise given to her (13:23; 15:10) is sung of Our Lady in the Gradual of the Mass of the Immaculate Conception.",
+ req:[["exod","Judith's canticle (16) echoes the canticle of Moses after the crossing of the Red Sea ({exod 15}), and Achior's speech (5) recounts the plagues of Egypt and the crossing of the sea."]],
+ rec:[["judg","A woman killing the enemy's commander recalls Jahel and Sisara ({judg 4–5})."]]},
+{id:"esth",n:"Esther",t:"OT",s:"hist",ch:16,w:8500,x:11,y:2,
+ d:"Esther, a Jewish orphan, becomes queen of Persia and risks her life to save her people from Aman's plan to destroy them; the feast of Purim keeps the memory. The Catholic text includes the prayers of Mardochai and Esther (13–14).",
+ req:[["exod","Mardochai prays to God not to despise ‘thy portion, which thou hast redeemed for thyself out of Egypt’ (13:16); the deliverance follows the pattern of the Exodus."]],
+ rec:[["1sam","Aman is ‘of the race of Agag’ (3:1) and Mardochai descends from Cis, Saul's father (2:5); Saul's war with Agag ({1sam 15}) lies behind the conflict."]]},
+{id:"1macc",n:"1 Machabees",m:"1 Maccabees",t:"OT",s:"hist",ch:16,w:21000,x:7,y:12,
+ d:"Antiochus Epiphanes outlaws the Law and profanes the Temple (1); the priest Mathathias and his sons, led by Judas Machabeus, rise up, purify the Temple (4) and win independence under Jonathan and Simon.",
+ req:[["neh","Assumes the rebuilt Temple and the Jewish community of the return described in {ezra} and {neh}."]],rec:[]},
+{id:"2macc",n:"2 Machabees",m:"2 Maccabees",t:"OT",s:"hist",ch:15,w:15000,x:7,y:13,
+ d:"An abridgement of Jason of Cyrene's history of the same years (2): the martyrdom of Eleazar and of the seven brothers and their mother (6–7), the intercession of Onias and Jeremias (15:12–14), and sacrifice offered for the dead: ‘It is therefore a holy and wholesome thought to pray for the dead’ (12:46). St Augustine appeals to it (De cura pro mortuis gerenda, 1.3).",
+ req:[["1macc","Covers the same events, up to the defeat of Nicanor, with less explanation of the politics; {1macc} gives the framework."]],
+ rec:[["dan","The martyrs' hope of rising again (7) rests on {dan 12:2}."],
+      ["jer","Jeremias hides the tabernacle and the ark (2:1–8) and appears in Judas' vision praying for the people (15:14)."]]},
+// ---------- WISDOM ----------
+{id:"job",n:"Job",t:"OT",s:"wis",ch:42,w:10100,x:0,y:0,
+ d:"A just man loses his children, his wealth and his health; his three friends insist he must have sinned; Job protests his innocence (‘I know that my Redeemer liveth’, 19:25) and God answers him out of the whirlwind (38–41). It stands outside Israel's history and needs almost no background.",
+ req:[],
+ rec:[["prov","Job's friends argue from the rule, stated throughout {prov}, that the just prosper and the wicked suffer; Job tests its limits."]]},
+{id:"ps",n:"Psalms",t:"OT",s:"wis",ch:150,w:42700,x:8,y:8,
+ d:"The prayer book of Israel and of the Church: praise, lament, thanksgiving, royal and penitential psalms, many of them David's. Single psalms can be prayed at any stage; reading the Psalter as a book needs David's story. Numbered here as in the Vulgate.",
+ req:[["2sam","Many titles point to David's life (Ps 50 (Heb. 51) after Nathan's rebuke, {2sam 12}), and the royal psalms rest on God's promise to David (Ps 88 (Heb. 89); {2sam 7})."]],
+ rec:[["2kgs","Psalms of the exile and of the ruined Temple, such as Ps 136 (Heb. 137), assume {2kgs 24–25}."]]},
+{id:"prov",n:"Proverbs",t:"OT",s:"wis",ch:31,w:15000,x:3,y:0,
+ d:"Collections of short sayings on wisdom and folly, speech, work, money and family, introduced by a father's instructions and by Wisdom speaking in her own person (8). ‘The fear of the Lord is the beginning of wisdom’ (9:10). The most self-contained book in the Bible.",
+ req:[],
+ rec:[["1kgs","Most of the book is attributed to Solomon, whose gift of wisdom is described in {1kgs 3–4}."]]},
+{id:"eccl",n:"Ecclesiastes",t:"OT",s:"wis",ch:12,w:5600,x:1,y:0,
+ d:"‘Vanity of vanities... and all is vanity’ (1:2): a king in Jerusalem weighs wisdom, pleasure and work against death and finds nothing under the sun that lasts, and concludes: ‘Fear God, and keep his commandments’ (12:13).",
+ req:[],
+ rec:[["prov","Tests the confidence of {prov} that wisdom brings a good life."],
+      ["1kgs","The speaker is a son of David, king in Jerusalem (1:1, 12), and his works (2) recall Solomon's in {1kgs 4–10}."]]},
+{id:"song",n:"Canticle of Canticles",m:"Song of Songs",t:"OT",s:"wis",ch:8,w:2700,x:2,y:0,
+ d:"Love poems between a bride and a bridegroom. St Bernard of Clairvaux (Sermones super Cantica Canticorum) and St John of the Cross (Spiritual Canticle) read it as the love of Christ for the Church and for the soul. The literal text needs no background; that reading draws on the marriage imagery of the prophets and of St Paul.",
+ req:[],
+ rec:[["hos","{hos 2} describes God's covenant with Israel as a marriage, an image that {isa}, {jer} and {ezek} take up."],
+      ["eph","St Paul calls marriage ‘a great sacrament; but I speak in Christ and in the church’ ({eph 5:32})."]]},
+{id:"wis",n:"Wisdom",t:"OT",s:"wis",ch:19,w:9000,x:3,y:3,
+ d:"Written in Greek in the person of Solomon. ‘The souls of the just are in the hand of God’ (3:1); Wisdom is ‘the brightness of eternal light’ (7:26); chapters 10–19 trace Wisdom's work from Adam to the Exodus and set the plagues of Egypt against God's care for Israel.",
+ req:[["num","Chapters 10–19 retell the plagues and the desert journey (the quails, the serpents, Aaron stopping the plague) without naming anyone; they are obscure without {exod} and {num}."],
+      ["prov","Develops the figure of Wisdom from {prov 8}."]],
+ rec:[["1kgs","Chapter 9 expands Solomon's prayer for wisdom in {1kgs 3}."],
+      ["eccl","Chapter 2 answers the view that life ends in death and should be enjoyed while it lasts."]]},
+{id:"sir",n:"Ecclesiasticus",m:"Sirach",t:"OT",s:"wis",ch:51,w:24000,x:2,y:1,
+ d:"The teaching of Jesus son of Sirach of Jerusalem, translated into Greek by his grandson (Prologue): sayings on friendship, speech, wealth, family and worship, Wisdom identified with the Law (24), and the praise of Israel's famous men (44–50).",
+ req:[["prov","Continues the form and subject matter of {prov}."]],
+ rec:[["neh","The praise of the fathers (44–50) runs from Henoch to Nehemias and the high priest Simon, and assumes the whole history."]]},
+// ---------- PROPHETS ----------
+{id:"isa",n:"Isaias",m:"Isaiah",t:"OT",s:"proph",ch:66,w:37000,x:6,y:10,
+ d:"Judgement on Juda and the nations, the sign of the virgin and Emmanuel (7:14), the Child born to us (9:6), the rod out of the root of Jesse (11), comfort for the exiles and the naming of Cyrus (40–48), the suffering Servant (52:13–53:12), and the new heavens and new earth (65–66). St Jerome wrote that he should be called an evangelist rather than a prophet (Prologue to Isaias).",
+ req:[["2kgs","Isaias prophesied under Ozias, Joathan, Achaz and Ezechias (1:1), and chapters 36–39 repeat {2kgs 18–20}."]],rec:[]},
+{id:"jer",n:"Jeremias",m:"Jeremiah",t:"OT",s:"proph",ch:52,w:42600,x:10,y:11,
+ d:"Forty years of warnings before Jerusalem fell, Jeremias' complaints to God, the persecution he suffered under Joakim and Sedecias, the seventy years of exile (25:11–12), and the new covenant written in the heart (31:31–34).",
+ req:[["2kgs","Set in the reigns from Josias to Sedecias ({2kgs 22–25}); its last chapter repeats {2kgs 24–25}."]],
+ rec:[["hos","Takes up the picture in {hos} of Israel as an unfaithful wife ({jer 2–3})."]]},
+{id:"lam",n:"Lamentations",t:"OT",s:"proph",ch:5,w:3400,x:10,y:12,
+ d:"Five poems of grief over the destruction of Jerusalem, the first four of them acrostics. The Douay-Rheims prefaces them with the note that ‘Jeremias the prophet sat weeping’ over the city (preface to ch. 1), and they are sung at Tenebrae in Holy Week.",
+ req:[["jer","Traditionally Jeremias' own work, on the events his book describes: {jer} tells of the siege, {lam} mourns its result."]],rec:[]},
+{id:"bar",n:"Baruch",t:"OT",s:"proph",ch:6,w:4800,x:11,y:12,
+ d:"Set among the exiles in Babylon: a confession of sin (1:15–3:8), a poem on Wisdom given to Israel in the Law (3:9–4:4), and comfort for Jerusalem (4:5–5:9). Chapter 6 is the letter of Jeremias against the idols of Babylon.",
+ req:[["jer","Baruch was Jeremias' secretary ({jer 36}; {jer 45}), and the book continues Jeremias' message to the exiles."]],
+ rec:[["isa","Its comfort for Jerusalem echoes {isa 40} and {isa 60}."]]},
+{id:"ezek",n:"Ezechiel",m:"Ezekiel",t:"OT",s:"proph",ch:48,w:39400,x:14,y:11,
+ d:"A priest among the exiles in Babylon: the living creatures and the throne of God (1), the glory of the Lord leaving the Temple (10–11), the fall of Jerusalem, the true shepherd (34), the dry bones (37), Gog (38–39), and the new Temple with its river (40–48). Much of {rev} draws on it.",
+ req:[["2kgs","Ezechiel was deported with King Joachin (1:2; {2kgs 24:10–16}) and prophesies before and after the fall of Jerusalem."],
+      ["lev","As a priest he judges Jerusalem by the law of holiness ({lev 17–26}), and his new Temple (40–48) regulates priests and sacrifices."]],
+ rec:[["jer","His contemporary: {jer} describes the same years from inside Jerusalem."]]},
+{id:"dan",n:"Daniel",t:"OT",s:"proph",ch:14,w:15700,x:12,y:11,
+ d:"Daniel and his companions at the courts of Babylon and Persia: the statue of four kingdoms (2), the fiery furnace and the Canticle of the three children (3), the lions' den (6; 14), and visions of four beasts and of ‘one like the son of man’ coming ‘with the clouds of heaven’ (7:13), the seventy weeks (9) and the resurrection (12:2). The Catholic text includes Susanna (13) and Bel and the dragon (14).",
+ req:[["2kgs","Begins with Nabuchodonosor's siege of Jerusalem and the first deportation (1:1–2), told in {2kgs 24}."]],
+ rec:[["jer","Chapter 9 starts from Jeremias' prophecy of seventy years (9:2)."],
+      ["1macc","Chapters 8 and 11 describe the reign of Antiochus Epiphanes, narrated in {1macc 1–6}. St Jerome (Commentary on Daniel, on 11:21) and Challoner's note at 11:21 treat Antiochus as a figure of Antichrist."]]},
+{id:"hos",n:"Osee",m:"Hosea",t:"OT",s:"proph",ch:14,w:5200,x:10,y:10,
+ d:"Osee's marriage to an unfaithful wife becomes a picture of Israel's idolatry and of God's love, which will not let her go: ‘I called my son out of Egypt’ (11:1). Addressed to the northern kingdom in its last decades.",
+ req:[["2kgs","The last years of the northern kingdom and the Assyrian threat ({2kgs 14–17})."]],rec:[]},
+{id:"joel",n:"Joel",t:"OT",s:"proph",ch:3,w:2000,x:12,y:10,
+ d:"A plague of locusts becomes a warning of the day of the Lord and a call to repent: ‘rend your hearts, and not your garments’ (2:13), the Epistle of Ash Wednesday. Then the promise ‘I will pour out my spirit upon all flesh’ (2:28), which St Peter quotes at Pentecost ({acts 2:16–21}).",
+ req:[["2kgs","Presupposes Jerusalem, its Temple worship and priests, and the scattering of Israel among the nations (3:2)."]],
+ rec:[["amos","Shares lines with {amos} (3:16; {amos 1:2}) and builds on his warning about the day of the Lord."]]},
+{id:"amos",n:"Amos",t:"OT",s:"proph",ch:9,w:4200,x:9,y:10,
+ d:"A herdsman of Thecua preaches to the prosperous northern kingdom against the oppression of the poor and worship without justice: the day of the Lord ‘is darkness, and not light’ (5:18). It ends with the promise to ‘raise up the tabernacle of David, that is fallen’ (9:11), quoted at the Council of Jerusalem ({acts 15:16}).",
+ req:[["2kgs","Set under Jeroboam II ({2kgs 14:23–29}) and aimed at the shrine of Bethel set up by Jeroboam I ({1kgs 12})."]],rec:[]},
+{id:"obad",n:"Abdias",m:"Obadiah",t:"OT",s:"proph",ch:1,w:670,x:11,y:11,
+ d:"The shortest book of the Old Testament: judgement on Edom, the nation descended from Esau, for joining in the plunder of Jerusalem when it fell.",
+ req:[["2kgs","Assumes the fall of Jerusalem ({2kgs 25}) and the old enmity between Jacob and Esau ({gen 25–36})."]],
+ rec:[["jer","{jer 49:7–22} contains a closely parallel oracle against Edom."]]},
+{id:"jonah",n:"Jonas",m:"Jonah",t:"OT",s:"proph",ch:4,w:1300,x:12,y:2,
+ d:"Sent to preach to Ninive, Jonas flees by sea, is swallowed by a great fish, preaches, sees the city repent, and is angry at God's mercy. Our Lord gives ‘the sign of Jonas the prophet’ as the sign of his resurrection ({matt 12:39–41}).",
+ req:[["exod","Jonas complains that God is ‘gracious and merciful, patient, and of much compassion’ (4:2), turning God's own words at Sinai ({exod 34:6}) into a grievance."]],
+ rec:[["2kgs","Ninive was the capital of Assyria, the power that destroyed the northern kingdom ({2kgs 17}); Jonas son of Amathi is named in {2kgs 14:25}."]]},
+{id:"mic",n:"Micheas",m:"Micah",t:"OT",s:"proph",ch:7,w:3150,x:11,y:10,
+ d:"Judgement on Samaria and Jerusalem for injustice; the ruler who will come out of Bethlehem Ephrata (5:2), quoted to Herod in {matt 2:6}; and ‘to do judgment, and to love mercy, and to walk solicitous with thy God’ (6:8).",
+ req:[["2kgs","Prophesied under Joathan, Achaz and Ezechias (1:1), the same years as Isaias ({2kgs 15–20})."]],
+ rec:[["isa","Shares the oracle of the nations going up to the mountain of the Lord (4:1–3; {isa 2:2–4})."]]},
+{id:"nah",n:"Nahum",t:"OT",s:"proph",ch:3,w:1300,x:13,y:10,
+ d:"A poem announcing the fall of Ninive, the capital of Assyria, which came in 612 BC.",
+ req:[["2kgs","Assyria's destruction of Samaria and its invasion of Juda ({2kgs 17–19}) explain the book's tone."]],
+ rec:[["jonah","Ninive was spared after Jonas' preaching; {nah} announces its end."]]},
+{id:"hab",n:"Habacuc",m:"Habakkuk",t:"OT",s:"proph",ch:3,w:1500,x:9,y:11,
+ d:"The prophet asks why God allows injustice and why he would use the Chaldeans to punish it; God answers that ‘the just shall live in his faith’ (2:4), words St Paul takes up in {rom 1:17} and {gal 3:11}. It ends with a prayer of trust (3).",
+ req:[["2kgs","Set in Juda's last decades, as Babylon rises ({2kgs 23–24})."]],rec:[]},
+{id:"zeph",n:"Sophonias",m:"Zephaniah",t:"OT",s:"proph",ch:3,w:1600,x:14,y:10,
+ d:"The day of the Lord as judgement on Juda and the nations, then joy over a humble remnant. Its words ‘That day is a day of wrath’ (1:15; Vulgate: Dies irae, dies illa) open the sequence of the Requiem Mass.",
+ req:[["2kgs","Prophesied under Josias (1:1), whose reform is told in {2kgs 22–23}."]],
+ rec:[["amos","Develops Amos' warning about the day of the Lord ({amos 5:18–20})."]]},
+{id:"hag",n:"Aggeus",m:"Haggai",t:"OT",s:"proph",ch:2,w:1150,x:8,y:11,
+ d:"Four short messages in 520 BC urging the returned exiles to finish rebuilding the Temple, with a promise to Zorobabel: ‘Great shall be the glory of this last house more than of the first’ (2:10).",
+ req:[["ezra","{ezra 5:1} and {ezra 6:14} name Aggeus and Zacharias, and {ezra 1–6} explains why the Temple stood unfinished."]],rec:[]},
+{id:"zech",n:"Zacharias",m:"Zechariah",t:"OT",s:"proph",ch:14,w:6400,x:8,y:12,
+ d:"Night visions (horsemen, Jesus the high priest, called Josue in {ezra}, the candlestick and two olive trees) about the rebuilt Temple and its leaders (1–8); then the king coming ‘poor, and riding upon an ass’ (9:9), the thirty pieces of silver (11:12–13), and ‘they shall look upon me, whom they have pierced’ (12:10), all applied to Our Lord's Passion in the Gospels.",
+ req:[["hag","Begins two months after {hag} (1:1; {hag 1:1}), with the same leaders and the same task."]],
+ rec:[["jer","Refers to Jeremias' seventy years (1:12) and to ‘the former prophets’ (1:4)."],
+      ["ezek","The measuring of Jerusalem (2) and the living waters (14:8) continue {ezek 40–47}."]]},
+{id:"mal",n:"Malachias",m:"Malachi",t:"OT",s:"proph",ch:4,w:1800,x:6,y:12,
+ d:"Disputes with careless priests and people of the restored community; the ‘clean oblation’ offered in every place among the Gentiles (1:11), which the Council of Trent applies to the Sacrifice of the Mass (Session XXII, ch. 1; D 939); the messenger who will prepare the way (3:1); and Elias' return before the day of the Lord (4:5).",
+ req:[["neh","Faces the abuses Nehemias deals with in {neh 13}: unpaid tithes, marriages with foreign wives, and careless priests."]],rec:[]},
+// ---------- GOSPELS AND ACTS ----------
+{id:"matt",n:"Matthew",t:"NT",s:"gosp",ch:28,w:18300,x:4,y:8,
+ d:"Opens with the genealogy of ‘Jesus Christ, the son of David, the son of Abraham’ (1:1). Contains the Sermon on the Mount (5–7) and four more great discourses, the promise to Peter, ‘upon this rock I will build my church’ (16:18), and the command to baptise all nations (28:19). No Gospel points out fulfilled prophecies more often.",
+ req:[["2sam","Presents Jesus as the son of David promised in {2sam 7} and traces his line through the kings of Juda."]],
+ rec:[["isa","Most of its fulfilment quotations come from {isa} (1:23 / {isa 7:14}; 12:18–21 / {isa 42:1–4})."],
+      ["dan","‘The abomination of desolation, which was spoken of by Daniel the prophet’ (24:15), and the Son of man coming on the clouds (26:64)."]]},
+{id:"mark",n:"Mark",t:"NT",s:"gosp",ch:16,w:11300,x:5,y:2,
+ d:"The shortest Gospel. Papias (in Eusebius, Historia Ecclesiastica III.39.15) and St Irenaeus (Adversus Haereses III.1.1) record that Mark set down St Peter's preaching. It explains Jewish customs for readers who did not know them (7:3–4), which makes it a good first Gospel.",
+ req:[["exod","The Last Supper is a Passover meal and the chalice is ‘my blood of the new testament’ (14:24), recalling ‘the blood of the covenant’ at Sinai ({exod 24:8}); Moses appears at the Transfiguration (9:3)."]],
+ rec:[["2sam","Bartimeus' cry ‘Son of David’ (10:47) and Our Lord's question about David's son (12:35–37) assume the promise to David."],
+      ["isa","Opens with Isaias' ‘voice of one crying in the desert’ (1:3)."],
+      ["dan","‘You shall see the Son of man... coming with the clouds of heaven’ (14:62) is {dan 7:13}."]]},
+{id:"luke",n:"Luke",t:"NT",s:"gosp",ch:24,w:19500,x:5,y:8,
+ d:"An ordered account for Theophilus (1:3): the Annunciation and Visitation, the Magnificat, Benedictus and Nunc dimittis, the parables of the good Samaritan and the prodigal son, and the road to Emmaus, where Our Lord expounds ‘in all the scriptures, the things that were concerning him’ (24:27). The first of two volumes; {acts} is the second.",
+ req:[["2sam","Gabriel promises ‘the throne of David his father’ (1:32), and the birth of John the Baptist follows the pattern of Samuel's ({1sam 1–2})."]],
+ rec:[["mal","John goes before the Lord ‘in the spirit and power of Elias’ (1:17), as {mal 4:5–6} foretold."],
+      ["isa","In the synagogue at Nazareth Our Lord reads {isa 61:1–2} as fulfilled (4:17–21)."]]},
+{id:"john",n:"John",t:"NT",s:"gosp",ch:21,w:15600,x:5,y:3,
+ d:"Seven signs and the great discourses (‘I am the bread of life’, ‘the good shepherd’, ‘the resurrection and the life’), the discourse at the Last Supper (13–17) and the Passion. Clement of Alexandria (in Eusebius, Historia Ecclesiastica VI.14.7) says John wrote last, knowing the other Gospels, and composed a ‘spiritual Gospel’.",
+ req:[["mark","Assumes the reader knows the common Gospel story: ‘For John was not yet cast into prison’ (3:24) refers to an event this Gospel never narrates, and the discourse of chapter 6 presupposes the institution of the Eucharist, which it does not describe."]],
+ rec:[["num","The brazen serpent lifted up (3:14; {num 21:8–9})."],
+      ["wis","The Word of the prologue echoes {wis 7–9} and {wis 18:15}, ‘Thy almighty word leaped down from heaven’."],
+      ["ezek","The good shepherd (10) answers {ezek 34}, and the living water (7:38) recalls {ezek 47}."]]},
+{id:"acts",n:"Acts",m:"Acts",t:"NT",s:"gosp",ch:28,w:18400,x:5,y:9,
+ d:"From the Ascension and Pentecost to St Paul's arrival in Rome: St Peter in Jerusalem, the martyrdom of St Stephen, the conversion of Saul, Cornelius, the Council of Jerusalem (15), and Paul's three journeys. It gives the setting for most of the letters.",
+ req:[["luke","The second volume of the same work: ‘The former treatise I made, O Theophilus’ (1:1)."]],
+ rec:[["joel","St Peter's sermon at Pentecost is built on {joel 2:28–32} (2:16–21)."]]},
+// ---------- LETTERS ----------
+{id:"rom",n:"Romans",t:"NT",s:"epis",ch:16,w:7100,x:6,y:11,
+ d:"St Paul's fullest exposition of the Gospel: all have sinned, justification through faith in Christ, Adam and Christ (5), life in the Spirit (8), Israel and the Gentiles in God's plan (9–11), and the Christian life (12–15). Written to a church he had not yet visited.",
+ req:[["gal","Works out at length the argument {gal} makes in brief, on Abraham, faith and the Law."],
+      ["isa","Chapters 9–11 argue largely from {isa}: the remnant, the stone of stumbling, and the Gentiles who find God."]],
+ rec:[["wis","The account of idolatry in 1:18–32 follows {wis 13–14} closely."]]},
+{id:"1cor",n:"1 Corinthians",t:"NT",s:"epis",ch:16,w:6800,x:1,y:10,
+ d:"St Paul answers the problems of a divided church: factions, a case of incest, lawsuits, marriage and virginity, food offered to idols, order at the Lord's Supper (11:23–29), spiritual gifts, charity (13), and the resurrection of the body (15). Chapter 10 reads the desert journey of {num} as written ‘for our correction’ (10:11).",
+ req:[["acts","The founding of the church at Corinth ({acts 18}) and the people Paul names, such as Apollo, Aquila and Priscilla."]],rec:[]},
+{id:"2cor",n:"2 Corinthians",t:"NT",s:"epis",ch:13,w:4450,x:1,y:11,
+ d:"St Paul's most personal letter: the defence of his ministry, ‘we have this treasure in earthen vessels’ (4:7), the collection for Jerusalem (8–9), and his boast in weakness: ‘power is made perfect in infirmity’ (12:9).",
+ req:[["1cor","Refers back to earlier letters, a painful visit and the crisis in Corinth that followed {1cor}."]],rec:[]},
+{id:"gal",n:"Galatians",t:"NT",s:"epis",ch:6,w:2230,x:5,y:10,
+ d:"An urgent letter against requiring Gentile converts to be circumcised: Paul's own calling, his dispute with Cephas at Antioch, justification through faith, the true sons of Abraham, the allegory of Agar and Sara (4:21–31), and freedom in the Spirit (5).",
+ req:[["acts","Paul's conversion ({acts 9}) and the Council of Jerusalem on circumcision ({acts 15}) are the background to chapters 1–2."]],
+ rec:[["hab","‘The just man liveth by faith’ (3:11) quotes {hab 2:4}."]]},
+{id:"eph",n:"Ephesians",t:"NT",s:"epis",ch:6,w:2420,x:3,y:11,
+ d:"God's plan ‘to re-establish all things in Christ’ (1:10), Jew and Gentile made one body, Christ and the Church as husband and wife (5:22–33), and the armour of God (6:11–17).",
+ req:[["col","Many passages run parallel to {col} and develop its themes; Tychicus carried both letters ({eph 6:21}; {col 4:7})."]],rec:[]},
+{id:"phil",n:"Philippians",t:"NT",s:"epis",ch:4,w:1630,x:2,y:10,
+ d:"A warm letter from prison: thanks for the Philippians' help, the hymn of Christ who ‘emptied himself, taking the form of a servant’ (2:7), and repeated calls to rejoice.",
+ req:[["acts","The founding of the church at Philippi, Paul's first in Europe ({acts 16})."]],
+ rec:[["isa","‘Every knee should bow’ (2:10) takes up {isa 45}, where God says the same of himself."]]},
+{id:"col",n:"Colossians",t:"NT",s:"epis",ch:4,w:1580,x:3,y:10,
+ d:"Christ ‘the image of the invisible God, the firstborn of every creature’ (1:15), against a ‘philosophy, and vain deceit’ (2:8) of special observances and powers, with instructions for the household.",
+ req:[["acts","Paul's imprisonment, his companions and the churches of Asia ({acts 19}; {acts 28}) are its background."]],rec:[]},
+{id:"1thess",n:"1 Thessalonians",t:"NT",s:"epis",ch:5,w:1480,x:0,y:10,
+ d:"Thanksgiving for a young church that held firm under persecution, and teaching on those who have died and on the coming of the Lord (4–5). Short and straightforward.",
+ req:[["acts","Paul's brief, interrupted mission in Thessalonica ({acts 17:1–10}) explains the letter's concerns."]],rec:[]},
+{id:"2thess",n:"2 Thessalonians",t:"NT",s:"epis",ch:3,w:820,x:0,y:11,
+ d:"Corrects the belief that the day of the Lord had already come: first ‘the man of sin’ must be revealed, and something ‘withholdeth’ (2:3–7). Warns against idleness.",
+ req:[["1thess","Answers a misunderstanding that arose after the first letter."]],
+ rec:[["dan","The man of sin who exalts himself ‘above all that is called God’ (2:4) follows {dan 11:36}."]]},
+{id:"1tim",n:"1 Timothy",t:"NT",s:"epis",ch:6,w:1590,x:4,y:10,
+ d:"Instructions to Timothy at Ephesus on false teaching, public prayer, the qualities required of bishops and deacons (3), widows, and the danger of riches.",
+ req:[["acts","Timothy joins Paul in {acts 16} and travels with him from then on."]],rec:[]},
+{id:"2tim",n:"2 Timothy",t:"NT",s:"epis",ch:4,w:1240,x:4,y:11,
+ d:"Paul's last letter, written in prison as he expects death: ‘All scripture, inspired of God, is profitable to teach’ (3:16) and ‘I have fought a good fight’ (4:7).",
+ req:[["1tim","The same relationship and the same concerns, now at the end of Paul's life."]],rec:[]},
+{id:"titus",n:"Titus",t:"NT",s:"epis",ch:3,w:660,x:5,y:11,
+ d:"Instructions to Titus in Crete on ordaining priests in every city and on Christian conduct, with two short summaries of salvation by grace (2:11–14; 3:4–7), read at the Masses of Christmas.",
+ req:[["1tim","Covers the same ground as {1tim}, more briefly."]],rec:[]},
+{id:"phlm",n:"Philemon",t:"NT",s:"epis",ch:1,w:335,x:2,y:11,
+ d:"A one-page letter asking Philemon to receive back his runaway slave Onesimus ‘not now as a servant, but instead of a servant, a most dear brother’ (16).",
+ req:[["col","Onesimus and Archippus are introduced in {col 4:9} and {col 4:17}; the two letters went together."]],rec:[]},
+{id:"heb",n:"Hebrews",t:"NT",s:"epis",ch:13,w:4950,x:9,y:12,
+ d:"Christ greater than the angels and than Moses, a high priest ‘according to the order of Melchisedech’ (5:6), the one sacrifice that the sacrifices of the old Law foreshadowed, the new covenant, and the roll of the faithful in chapter 11. The Council of Trent lists it among the fourteen epistles of St Paul (Session IV; D 784).",
+ req:[["lev","Chapters 7–10 set Christ's sacrifice against the priesthood, the sacrifices and the Day of Atonement ({lev 16})."],
+      ["ps","Argues from Ps 2, 8, 94 (Heb. 95) and 109 (Heb. 110) through chapters 1–7."],
+      ["acts","Assumes the apostolic preaching of Christ's death, resurrection and ascension (2:3–4)."]],
+ rec:[["jer","Quotes the new covenant of {jer 31:31–34} in full (8:8–12)."],
+      ["2macc","‘Others were racked, not accepting deliverance, that they might find a better resurrection’ (11:35) refers to the martyrs of {2macc 6–7}."]]},
+{id:"jas",n:"James",t:"NT",s:"epis",ch:5,w:1740,x:3,y:9,
+ d:"Practical teaching in the manner of the wisdom books and the Sermon on the Mount: trials, the tongue, rich and poor, ‘faith without works is dead’ (2:26), and the anointing of the sick (5:14–15), in which the Council of Trent finds the sacrament of Extreme Unction promulgated (Session XIV, ch. 1; D 908).",
+ req:[["matt","Repeatedly echoes the Sermon on the Mount, for example on oaths (5:12; {matt 5:34–37})."]],
+ rec:[["prov","Written in the manner of Israel's wisdom books."],
+      ["rom","{rom 4} and {jas 2} both cite {gen 15:6} on Abraham, and are best read together."]]},
+{id:"1pet",n:"1 Peter",t:"NT",s:"epis",ch:5,w:1680,x:5,y:12,
+ d:"St Peter writes to Christians in Asia Minor facing hostility: ‘a chosen generation, a kingly priesthood, a holy nation’ (2:9), Christ's patient suffering as their example (2:21–25), and his preaching to ‘those spirits that were in prison’ (3:19).",
+ req:[["acts","Peter's preaching in {acts 2–10} covers the same themes, and Sylvanus and Mark, named at the end (5:12–13), appear in {acts}."],
+      ["isa","Its account of Christ's sufferings is taken from {isa 53}, and it quotes {isa} throughout (1:24–25; 2:6–8)."]],rec:[]},
+{id:"2pet",n:"2 Peter",t:"NT",s:"epis",ch:3,w:1100,x:4,y:13,
+ d:"St Peter's farewell: his witness of the Transfiguration (1:16–18), warnings against false teachers, and the patience of God before the day of the Lord. It speaks of St Paul's letters, ‘in which are certain things hard to be understood’ (3:16).",
+ req:[["1pet","Calls itself ‘this second epistle’ (3:1)."],
+      ["jude","Chapter 2 closely parallels {jude}."]],
+ rec:[["rom","Refers to St Paul's letters as Scripture (3:15–16)."]]},
+{id:"1jn",n:"1 John",t:"NT",s:"epis",ch:5,w:2140,x:5,y:4,
+ d:"‘That which was from the beginning... and our hands have handled, of the word of life’ (1:1): light and darkness, sin and forgiveness, the commandment of love, and ‘God is charity’ (4:8).",
+ req:[["john","Shares the Gospel's vocabulary and opens by recalling its prologue; it assumes the reader knows St John's Gospel."]],rec:[]},
+{id:"2jn",n:"2 John",t:"NT",s:"epis",ch:1,w:245,x:4,y:5,
+ d:"A short letter from ‘The ancient’ to ‘the lady Elect, and her children’ (1), urging love and warning against those who deny that Christ has come in the flesh.",
+ req:[["1jn","Repeats the commandment of love and the warning about antichrists in {1jn}."]],rec:[]},
+{id:"3jn",n:"3 John",t:"NT",s:"epis",ch:1,w:220,x:5,y:5,
+ d:"A note from ‘The ancient’ to ‘the dearly beloved Gaius’ (1), praising his hospitality to travelling missionaries and rebuking Diotrephes.",
+ req:[["1jn","From the same ‘ancient’ to the same circle of churches."]],
+ rec:[["2jn","Diotrephes ignored a letter the ancient had written to the church (9); it may be {2jn}."]]},
+{id:"jude",n:"Jude",t:"NT",s:"epis",ch:1,w:460,x:4,y:12,
+ d:"A short, sharp warning to ‘contend earnestly for the faith once delivered to the saints’ (3), with examples from {gen} and {num} (Cain, Sodom, Core and Balaam) and Michael's dispute with the devil over the body of Moses (9).",
+ req:[["acts","Jude is ‘the brother of James’ (1), whose place in Jerusalem appears in {acts 15}, and he tells his readers to remember the apostles' preaching (17)."]],
+ rec:[["zech","Michael's words, ‘The Lord command thee’ (9), echo the rebuke of Satan in {zech 3:2}."]]},
+// ---------- APOCALYPSE ----------
+{id:"rev",n:"Apocalypse",m:"Revelation",t:"NT",s:"apoc",ch:22,w:9850,x:7,y:14,
+ d:"The revelation to St John on Patmos: letters to the seven churches (2–3), the throne of God and the Lamb that was slain (4–5), the seals, trumpets and vials, the woman clothed with the sun and the dragon (12), the beasts, the fall of Babylon, the marriage of the Lamb, and the new Jerusalem (21–22). It draws on the Old Testament more than any other book of the New.",
+ req:[["dan","The beasts from the sea, the Son of man, and ‘a time and times, and half a time’ (12:14) come from {dan 7}."],
+      ["ezek","The living creatures and the throne (4), the eating of the book (10), Gog and Magog (20), and the measured city with its river (21–22) come from {ezek}."],
+      ["zech","The horsemen (6), ‘the two olive trees, and the two candlesticks’ (11:4) and ‘they also that pierced him’ (1:7) come from {zech}."],
+      ["john","Christ as the Lamb and as ‘THE WORD OF GOD’ (19:13), and the living water, join it to St John's Gospel."]],
+ rec:[["isa","The new heavens and new earth and the light of the new Jerusalem (21–22) come from {isa 60} and {isa 65}."]]}
+];
+
+// Suggested route: every book's "read first" books come earlier in the route.
+const STAGES = [
+ {t:"Start here",b:["gen","exod","mark","prov"]},
+ {t:"The Law",b:["lev","num","deut","job","john"]},
+ {t:"Into the land",b:["josh","judg","ruth","jdt","1jn","2jn","3jn"]},
+ {t:"Samuel and David",b:["1sam","2sam","esth","ps","matt","luke"]},
+ {t:"The kings and the early Church",b:["1kgs","eccl","wis","2kgs","tob","jonah","acts"]},
+ {t:"Prophets of the Assyrian years",b:["amos","hos","joel","isa","mic"]},
+ {t:"Paul's first letters",b:["1thess","gal","1cor","2cor","rom","jas"]},
+ {t:"Prophets before the fall of Jerusalem",b:["nah","zeph","hab","jer","lam","obad"]},
+ {t:"Paul's later letters",b:["phil","col","phlm","eph","song","1tim","2tim","titus"]},
+ {t:"Exile and return",b:["ezek","bar","1chr","2chr","ezra","hag","zech","neh","mal"]},
+ {t:"The Greek period and Daniel",b:["sir","1macc","dan","2macc","2thess"]},
+ {t:"Hebrews, Peter, Jude and the Apocalypse",b:["heb","1pet","jude","2pet","rev"]}
+];
+
+// Grid positions [column,row] and routing hints for long links.
+const POS={
+ job:[0,0],prov:[1,0],eccl:[2,0],song:[3,0],gen:[5,0],
+ sir:[1,1],exod:[5,1],
+ mark:[4,2],num:[5,2],lev:[6,2],jdt:[8,2],esth:[9,2],jonah:[10,2],
+ wis:[2,3],john:[4,3],deut:[5,3],
+ "1jn":[4,4],josh:[5,4],ruth:[6,4],tob:[7,4],
+ "2jn":[3,5],"3jn":[4,5],judg:[5,5],
+ "1sam":[5,6],
+ "2sam":[5,7],
+ matt:[3,8],luke:[4,8],"1kgs":[5,8],ps:[6,8],
+ jas:[2,9],acts:[4,9],"2kgs":[5,9],
+ "1thess":[0,10],"1cor":[1,10],col:[2,10],"1tim":[3,10],gal:[4,10],isa:[5,10],
+ ezra:[6,10],amos:[7,10],hos:[8,10],mic:[9,10],jer:[10,10],"1chr":[11,10],
+ "2thess":[0,11],"2cor":[1,11],eph:[2,11],"2tim":[3,11],rom:[4,11],
+ neh:[6,11],hag:[7,11],zeph:[8,11],bar:[9,11],lam:[10,11],"2chr":[11,11],
+ phil:[0,12],jude:[1,12],phlm:[2,12],titus:[3,12],"1pet":[4,12],
+ "1macc":[6,12],zech:[7,12],dan:[8,12],nah:[9,12],hab:[10,12],heb:[11,12],
+ "2pet":[2,13],"2macc":[6,13],mal:[7,13],obad:[9,13],joel:[10,13],ezek:[11,13],
+ rev:[8,14]
+};
+const HINTS={
+ "john>rev":{gx:0},
+ "lev>ezek":{gx:12,ov:6},"lev>heb":{gx:12,ov:6},"ps>heb":{gx:12,ov:0},"acts>heb":{gx:12,oa:-16,ov:-6},
+ "acts>phil":{gx:1},"acts>jude":{gx:2},"col>phlm":{gx:3},"1tim>titus":{gx:4},"acts>1pet":{gx:4},"isa>1pet":{gx:5},
+ "dan>rev":{straight:true},"2kgs>hab":{gx:11},"2kgs>joel":{gx:11},"2kgs>ezek":{gx:11}
+};
+if(typeof module!=='undefined')module.exports={POS,HINTS};
+
+// Orthogonal edge routing on a grid. Shared by the checker (Node) and the page.
+// Cards sit in grid cells; lines run in the gutters between rows and columns,
+// so no line passes through a card. Parallel lines in one gutter get separate tracks.
+function makeRouter(G){
+  const {PX,PY,CW,CH,ML,MT}=G;
+  const cx=n=>ML+n.x*PX+PX/2, cy=n=>MT+n.y*PY+PY/2;
+  const colB=c=>ML+c*PX;          // gutter centre between column c-1 and c
+  const rowB=r=>MT+r*PY;          // gutter centre between row r-1 and r
+  const HT=[0,-8,8,-16,16]; // track offsets in a row gutter
+  const VT=[0,-6,6,-11,11];        // track offsets in a column gutter
+
+  function plan(nodes,edges){
+    const byId={};nodes.forEach(n=>byId[n.id]=n);
+    const routes=[];
+    for(const e of edges){
+      const P=byId[e.from],C=byId[e.to];
+      if(!P||!C)continue;
+      const r={e,P,C,pts:null,h:[],v:[]};
+      const down=C.y>P.y;
+      if(C.y===P.y&&Math.abs(C.x-P.x)===1){ // neighbours in one row
+        const s=C.x>P.x?1:-1;
+        r.side=true;r.sy=cy(P);r.sx1=cx(P)+s*CW/2;r.sx2=cx(C)-s*CW/2;
+      }else if(C.y===P.y){ // same row, not neighbours: under both cards
+        r.under=true;r.ya=P.y+1;
+      }else{
+        const sgn=down?1:-1;
+        r.down=down;
+        r.ya=e.ya!=null?e.ya:(down?P.y+1:P.y);      // gutter leaving the parent
+        r.yb=e.yb!=null?e.yb:(down?C.y:C.y+1);      // gutter entering the child
+        const adj=(Math.abs(C.y-P.y)===1||(e.straight&&P.x===C.x))&&e.gx==null&&e.ya==null&&e.yb==null;
+        if(adj){r.gx=null;}
+        else{
+          if(e.gx!=null)r.gx=e.gx;
+          else if(P.x<C.x)r.gx=C.x;          // left side of the child's column
+          else r.gx=C.x+1;                   // right side
+        }
+        r.sgn=sgn;
+      }
+      routes.push(r);
+    }
+    // ---- track assignment ----
+    const hG={},vG={};
+    const addH=(r,key,group,a,b,fix)=>{(hG[key]=hG[key]||[]).push({r,group,a:Math.min(a,b),b:Math.max(a,b),fix});};
+    const addV=(r,key,group,a,b,fix)=>{(vG[key]=vG[key]||[]).push({r,group,a:Math.min(a,b),b:Math.max(a,b),fix});};
+    for(const r of routes){
+      if(r.side)continue;
+      if(r.under){addH(r,r.ya,'under:'+r.e.from+'>'+r.e.to,cx(r.P),cx(r.C));continue;}
+      const px=cx(r.P),qx=cx(r.C);
+      if(r.gx==null){
+        if(px!==qx){addH(r,r.ya,'bus:'+r.P.id+':'+r.ya+':'+r.sgn,px,qx,r.e.oa);r.hA=true;}
+      }else{
+        const gx=colB(r.gx);
+        addH(r,r.ya,'bus:'+r.P.id+':'+r.ya+':'+r.sgn,px,gx,r.e.oa);r.hA=true;
+        addV(r,r.gx,'run:'+r.e.from+':'+r.gx,rowB(r.ya),rowB(r.yb),r.e.ov);
+        addH(r,r.yb,'in:'+r.C.id+':'+r.yb+':'+r.sgn,gx,qx,r.e.ob);r.hB=true;
+      }
+    }
+    const assign=(G,T)=>{
+      const out={};
+      for(const k in G){
+        // merge segments of one group (a shared bus, run or entry) into one interval
+        const grp={};
+        for(const s of G[k]){const g=grp[s.group]||(grp[s.group]={a:s.a,b:s.b,items:[],fix:null});g.a=Math.min(g.a,s.a);g.b=Math.max(g.b,s.b);g.items.push(s);if(s.fix!=null)g.fix=s.fix;}
+        const list=Object.values(grp).sort((p,q)=>(p.fix==null)-(q.fix==null)||p.a-q.a||(q.b-q.a)-(p.b-p.a));
+        const placed=[];
+        for(const g of list){
+          let off=g.fix;
+          if(off==null){off=T[T.length-1];for(const o of T){if(!placed.some(q=>q.off===o&&q.a<g.b+10&&g.a<q.b+10)){off=o;break;}}}
+          g.off=off;placed.push(g);
+          for(const s of g.items)out[s.r.e.from+'>'+s.r.e.to+'@'+k]=off;
+        }
+      }
+      return out;
+    };
+    const hOff=assign(hG,HT),vOff=assign(vG,VT);
+    // ---- build polylines ----
+    for(const r of routes){
+      const key=r.e.from+'>'+r.e.to;
+      if(r.side){r.pts=[[r.sx1,r.sy],[r.sx2,r.sy]];continue;}
+      if(r.under){const y=rowB(r.ya)+(hOff[key+'@'+r.ya]||0),b=cy(r.P)+CH/2;r.pts=[[cx(r.P),b],[cx(r.P),y],[cx(r.C),y],[cx(r.C),b]];continue;}
+      const px=cx(r.P),qx=cx(r.C);
+      const sy=r.down?cy(r.P)+CH/2:cy(r.P)-CH/2;
+      const ey=r.down?cy(r.C)-CH/2:cy(r.C)+CH/2;
+      const ya=rowB(r.ya)+(hOff[key+'@'+r.ya]||0);
+      if(r.gx==null){
+        r.pts=px===qx?[[px,sy],[qx,ey]]:[[px,sy],[px,ya],[qx,ya],[qx,ey]];
+      }else{
+        const gx=colB(r.gx)+(vOff[key+'@'+r.gx]||0);
+        const yb=rowB(r.yb)+(hOff[key+'@'+r.yb]||0);
+        r.pts=[[px,sy],[px,ya],[gx,ya],[gx,yb],[qx,yb],[qx,ey]];
+      }
+    }
+    return routes;
+  }
+
+  // count crossings between lines that do not share a parent bus or a child entry
+  function crossings(routes,filter){
+    const segs=[];
+    for(const r of routes){
+      if(filter&&!filter(r))continue;
+      const p=r.pts;
+      for(let i=0;i<p.length-1;i++){
+        const [x1,y1]=p[i],[x2,y2]=p[i+1];
+        if(x1===x2&&y1===y2)continue;
+        segs.push({r,h:y1===y2,x1:Math.min(x1,x2),x2:Math.max(x1,x2),y1:Math.min(y1,y2),y2:Math.max(y1,y2)});
+      }
+    }
+    const H=segs.filter(s=>s.h),V=segs.filter(s=>!s.h);
+    const out=[];
+    for(const h of H)for(const v of V){
+      if(h.r===v.r)continue;
+      if(h.r.e.from===v.r.e.from)continue; // same parent: shared bus
+      if(h.r.e.to===v.r.e.to)continue;     // same child: converging lines
+      if(v.x1>h.x1+0.5&&v.x1<h.x2-0.5&&h.y1>v.y1+0.5&&h.y1<v.y2-0.5)out.push([h.r.e,v.r.e,v.x1,h.y1]);
+    }
+    return out;
+  }
+  return {plan,crossings,cx,cy,colB,rowB};
+}
+if(typeof module!=='undefined')module.exports={makeRouter};
+
+{
+const G={PX:160,PY:112,CW:140,CH:64,ML:36,MT:96};
+const W=G.ML+12*G.PX+40,H=G.MT+15*G.PY+30;
+const R=makeRouter(G);
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const by={};BOOKS.forEach(b=>{by[b.id]=b;b.kids=[];b.recKids=[];});
+BOOKS.forEach(b=>{b.req.forEach(([p])=>by[p].kids.push(b.id));b.rec.forEach(([p])=>by[p].recKids.push(b.id));});
+const ROUTE=STAGES.flatMap(s=>s.b),at={};ROUTE.forEach((id,i)=>at[id]=i);
+const anc={};const A=id=>{if(anc[id])return anc[id];const s=new Set();by[id].req.forEach(([p])=>{s.add(p);A(p).forEach(x=>s.add(x));});return anc[id]=s;};
+BOOKS.forEach(b=>A(b.id));
+const SEC={law:"The Law",hist:"History",wis:"Wisdom",proph:"Prophets",gosp:"Gospels and Acts",epis:"Letters",apoc:"Prophecy"};
+const mins=b=>b.w/200;
+const fmt=m=>{m=Math.max(5,Math.round(m/5)*5);if(m<60)return "about "+m+" min";const h=Math.floor(m/60),r=Math.round((m-h*60)/10)*10;return "about "+h+" h"+(r?" "+r+" min":"");};
+const fmtH=m=>"about "+Math.round(m/60)+" h";
+let names="dr",sel=null,showRec=false,read=new Set(),scale=1;
+const nm=b=>names==="dr"?b.n:(b.m||b.n);
+const alt=b=>{if(!b.m||b.m===b.n)return "";return names==="dr"?b.m:b.n;};
+// {id} and {id ref} in text become book names; linked versions select the book
+const rich=(t,link)=>esc(t).replace(/\{([a-z0-9]+)(?: ([^}]+))?\}/g,(m,id,ref)=>{const b=by[id];if(!b)return m;const s=esc(nm(b))+(ref?" "+ref:"");return link?`<button class="ref" data-go="${id}">${s}</button>`:s;});
+
+// ---------- chart ----------
+const stage=$("#stage"),sizer=$("#sizer"),vp=$("#vp"),chart=$("#chart");
+stage.style.width=W+"px";stage.style.height=H+"px";
+const nodes=BOOKS.map(b=>({id:b.id,x:POS[b.id][0],y:POS[b.id][1]}));
+const npos={};nodes.forEach(n=>npos[n.id]=n);
+const E=[],HE=[];
+BOOKS.forEach(b=>{b.req.forEach(([p])=>E.push({from:p,to:b.id,...(HINTS[p+">"+b.id]||{})}));b.rec.forEach(([p])=>HE.push({from:p,to:b.id}));});
+const routesE=R.plan(nodes,E),routesH=R.plan(nodes,HE);
+const pathD=pts=>{if(pts.length<3)return "M"+pts.map(p=>p.join(" ")).join("L");let d="M"+pts[0].join(" ");
+ for(let i=1;i<pts.length-1;i++){const [ax,ay]=pts[i-1],[bx,by_]=pts[i],[cx,cy]=pts[i+1];
+  const l1=Math.hypot(bx-ax,by_-ay),l2=Math.hypot(cx-bx,cy-by_),r=Math.min(8,l1/2,l2/2);
+  if(r<1){d+="L"+bx+" "+by_;continue;}
+  const p1=[bx-(bx-ax)/l1*r,by_-(by_-ay)/l1*r],p2=[bx+(cx-bx)/l2*r,by_+(cy-by_)/l2*r];
+  d+="L"+p1.join(" ")+"Q"+bx+" "+by_+" "+p2.join(" ");}
+ return d+"L"+pts[pts.length-1].join(" ");};
+let svg=`<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" aria-hidden="true"><g id="gh">`;
+routesH.forEach((r,i)=>{svg+=`<path class="h" data-f="${r.e.from}" data-t="${r.e.to}" d="${pathD(r.pts)}"/>`;});
+svg+=`</g><g id="ge">`;
+routesE.forEach(r=>{const d=pathD(r.pts);svg+=`<path class="halo" d="${d}"/><path class="e" data-f="${r.e.from}" data-t="${r.e.to}" d="${d}"/>`;});
+svg+=`</g></svg>`;
+const px=n=>R.cx(n)-G.CW/2,py=n=>R.cy(n)-G.CH/2;
+let cards="";
+BOOKS.forEach(b=>{const n=npos[b.id];cards+=`<button class="bk ${b.t==="NT"?"nt":""}" data-id="${b.id}" style="left:${px(n)}px;top:${py(n)}px;width:${G.CW}px;height:${G.CH}px"><span class="nm"></span><span class="mt"><span class="alt"></span>${A(b.id).size?`<span class="ch" title="Books in its chain of prerequisites">${A(b.id).size}</span>`:""}</span></button>`;});
+const cell=(c,r)=>({x:G.ML+c*G.PX,y:G.MT+r*G.PY});
+const L=(c,r,w,dy,html,cls)=>{const p=cell(c,r);return `<div class="${cls||"lab"}" style="left:${p.x+10}px;top:${p.y+dy}px;width:${w}px">${html}</div>`;};
+const gen=npos.gen;
+let labels=`<div class="start" style="left:${R.cx(gen)-150}px;top:22px;width:300px">Start here<small>Genesis needs no other book</small></div>`;
+labels+=`<div class="lab" style="left:${G.ML+10}px;top:${G.MT-6}px;width:${4*G.PX-20}px"><b>No prerequisites.</b> Read at any time.</div>`;
+labels+=L(11,2,G.PX-14,22,`<b>Short books</b> that need only the Law`);
+labels+=`<div class="key" style="left:${G.ML+8*G.PX+8}px;top:${G.MT+3*G.PY+34}px;width:${4*G.PX-36}px"><h2>Key</h2><ul>
+ <li><span class="sw"></span><span><b>Read first.</b> The lower book depends on the upper one.</span></li>
+ <li><span class="sw r"></span><span><b>Helps to have read.</b> Shown when you select a book, or with the switch above.</span></li>
+ <li><span class="sw l"></span><span>When a book is selected: the books it opens the way to.</span></li>
+ <li><span class="swb">9</span><span>How many books lie in its whole chain of prerequisites.</span></li>
+ <li><span class="swg"></span><span>Ready: every book it needs is marked read.</span></li>
+</ul><p>Select any book for its summary, the reason for each link, and a button to mark it read. Esc clears the selection.</p></div>`;
+labels+=`<div class="lab" id="noteG" style="left:${G.ML+24}px;top:${G.MT+5*G.PY+16}px;width:${3*G.PX-40}px"></div>`;
+labels+=`<div class="lab" id="noteP" style="left:${G.ML+6*G.PX+14}px;top:${G.MT+9*G.PY+30}px;width:${6*G.PX-40}px"></div>`;
+labels+=`<div class="lab" id="noteL" style="left:${G.ML+24}px;top:${G.MT+9*G.PY+12}px;width:${2*G.PX-34}px;font-size:16px"></div>`;
+stage.innerHTML=svg+labels+cards;
+const cardEl={};stage.querySelectorAll(".bk").forEach(el=>cardEl[el.dataset.id]=el);
+const eEls=[...stage.querySelectorAll("path.e")],hEls=[...stage.querySelectorAll("path.h")];
+
+function paintNames(){
+ BOOKS.forEach(b=>{const el=cardEl[b.id];const n=nm(b);const s=el.querySelector(".nm");s.textContent=n;s.classList.toggle("wrap",n.split(" ").length>2);s.style.fontSize="";
+  const a=alt(b);el.querySelector(".alt").textContent=a?a:b.ch+(b.ch===1?" chapter":" chapters");
+  el.setAttribute("aria-label",n+(a?" ("+a+")":"")+", "+(A(b.id).size?A(b.id).size+" books before it":"no prerequisites"));});
+ $("#noteG").innerHTML="<b>Gospels.</b> "+rich("{mark} and {john} can be read early. {matt} and {luke} presuppose God's promise to David in {2sam 7}, and {acts} follows {luke}.");
+ $("#noteP").innerHTML="<b>The prophets.</b> "+rich("Every prophet except {jonah} comes after {2kgs}, which tells the history they speak to.");
+ $("#noteL").innerHTML="<b>The letters.</b> "+rich("Most come after {acts}, which introduces the apostles and churches they address.");
+ $("#bookList").innerHTML=BOOKS.map(b=>`<option value="${esc(nm(b))}">`).join("")+BOOKS.filter(b=>alt(b)).map(b=>`<option value="${esc(alt(b))}">`).join("");
+}
+
+// shrink a name until it fits its card, whatever font the browser ends up using
+function fitNames(){
+ BOOKS.forEach(b=>{const s=cardEl[b.id].querySelector(".nm");s.style.fontSize="";let f=parseFloat(getComputedStyle(s).fontSize),lim=s.classList.contains("wrap")?2.2*f:1.4*f;
+  for(let i=0;i<14&&(s.scrollWidth>s.clientWidth+1||s.scrollHeight>lim);i++){f-=0.5;s.style.fontSize=f+"px";}});
+}
+function paintState(){
+ BOOKS.forEach(b=>{const el=cardEl[b.id];const isRead=read.has(b.id);
+  el.classList.toggle("read",isRead);
+  el.classList.toggle("ready",!isRead&&b.req.every(([p])=>read.has(p)));});
+ const m=BOOKS.filter(b=>read.has(b.id)).reduce((s,b)=>s+mins(b),0),all=BOOKS.reduce((s,b)=>s+mins(b),0);
+ $("#prog").innerHTML=read.size?`<b>${read.size}</b> of 73 read · about ${Math.round(m/60)} of ${Math.round(all/60)} hours`:`<b>0</b> of 73 read · about ${Math.round(all/60)} hours in all`;
+ $("#clearWrap").innerHTML=read.size?`<button class="btn" id="clr">Clear marks</button>`:"";
+ const c=$("#clr");if(c)c.onclick=askClear;
+ paintRoute();if(sel)paintPanel();
+}
+function askClear(){
+ $("#clearWrap").innerHTML=`<span class="small">Clear all ${read.size} marks?</span> <button class="btn" id="clrY">Clear</button> <button class="btn" id="clrN">Keep</button>`;
+ $("#clrY").onclick=()=>{const ids=[...read];read=new Set();ids.forEach(id=>store.put(id,false));saveLocal();paintState();};
+ $("#clrN").onclick=paintState;
+}
+
+// ---------- selection ----------
+function focusOn(id){
+ sel=id;const b=by[id];
+ chart.classList.toggle("focus",!!id);
+ BOOKS.forEach(x=>{const el=cardEl[x.id];el.classList.remove("sel","anc","rec","kid");el.setAttribute("aria-pressed","false");});
+ eEls.forEach(p=>p.classList.remove("on","kid"));hEls.forEach(p=>p.classList.remove("on"));
+ if(!id){$("#panel").hidden=true;setScale(scale,0,0);return;}
+ const ch=A(id);
+ cardEl[id].classList.add("sel");cardEl[id].setAttribute("aria-pressed","true");
+ ch.forEach(a=>cardEl[a].classList.add("anc"));
+ b.rec.forEach(([p])=>{if(!ch.has(p))cardEl[p].classList.add("rec");});
+ b.kids.forEach(k=>cardEl[k].classList.add("kid"));
+ eEls.forEach(p=>{const f=p.dataset.f,t=p.dataset.t;if((t===id||ch.has(t))&&ch.has(f))p.classList.add("on");else if(f===id)p.classList.add("kid");});
+ hEls.forEach(p=>{if(p.dataset.t===id)p.classList.add("on");});
+ paintPanel();$("#panel").hidden=false;setScale(scale,0,0);
+}
+function chipHTML(id){const b=by[id],r=read.has(id);return `<span class="chip${r?" done":""}"><button class="go" data-go="${id}">${esc(nm(b))}</button><button class="tk" data-tick="${id}" aria-pressed="${r}" aria-label="${r?"Unmark":"Mark"} ${esc(nm(b))} as read">✓</button></span>`;}
+function paintPanel(){
+ const b=by[sel];if(!b)return;const a=alt(b),ch=[...A(sel)].sort((x,y)=>at[x]-at[y]);const r=read.has(sel);
+ let h=`<button class="x" id="px" aria-label="Close">×</button><h2>${esc(nm(b))}</h2>`;
+ h+=`<p class="sub">${a?esc(a)+(names==="dr"?" in modern Bibles":" in the Douay-Rheims")+" · ":""}${b.t==="OT"?"Old":"New"} Testament · ${SEC[b.s]} · ${b.ch} ${b.ch===1?"chapter":"chapters"} · ${fmt(mins(b))}</p>`;
+ h+=`<button class="btn mark" data-tick="${b.id}" aria-pressed="${r}">${r?"✓ Marked as read":"Mark as read"}</button>`;
+ h+=`<p class="desc">${rich(b.d,true)}</p>`;
+ if(b.req.length)h+=`<h3>Read first</h3><ul>${b.req.map(([p,t])=>`<li><button class="ref lead" data-go="${p}">${esc(nm(by[p]))}</button>${read.has(p)?" ✓":""}. ${rich(t,true)}</li>`).join("")}</ul>`;
+ else h+=`<h3>Read first</h3><p class="small" style="margin:0">Nothing: this book can be read at any time.</p>`;
+ if(b.rec.length)h+=`<h3 class="r">Helps to have read</h3><ul>${b.rec.map(([p,t])=>`<li><button class="ref lead" data-go="${p}">${esc(nm(by[p]))}</button>${read.has(p)?" ✓":""}. ${rich(t,true)}</li>`).join("")}</ul>`;
+ if(ch.length)h+=`<h3>Whole chain: ${ch.length} ${ch.length===1?"book":"books"}, ${fmt(ch.reduce((s,x)=>s+mins(by[x]),0))}</h3><div class="chips">${ch.map(chipHTML).join("")}</div>`;
+ if(b.kids.length)h+=`<h3 class="l">Opens the way to</h3><div class="chips">${b.kids.slice().sort((x,y)=>at[x]-at[y]).map(chipHTML).join("")}</div>`;
+ if(b.recKids.length)h+=`<h3 class="r">Also background for</h3><div class="chips">${b.recKids.slice().sort((x,y)=>at[x]-at[y]).map(chipHTML).join("")}</div>`;
+ const p=$("#panel");const top=p.scrollTop;p.innerHTML=h;p.scrollTop=top;
+ $("#px").onclick=()=>focusOn(null);
+}
+
+// ---------- route ----------
+function paintRoute(){
+ $("#stages").innerHTML=STAGES.map((s,i)=>{const m=s.b.reduce((t,id)=>t+mins(by[id]),0),done=s.b.filter(id=>read.has(id)).length;
+  return `<li class="stage-c"><h3><span>${i+1}</span>${esc(s.t)}</h3><p class="meta">${s.b.length} books · ${fmt(m)} · ${done} of ${s.b.length} read</p><div class="chips">${s.b.map(chipHTML).join("")}</div></li>`;}).join("");
+}
+
+// ---------- events ----------
+document.addEventListener("click",e=>{
+ const t=e.target.closest("[data-tick],[data-go],.bk");if(!t)return;
+ if(t.dataset.tick){toggleRead(t.dataset.tick);return;}
+ if(t.dataset.go){focusOn(t.dataset.go);reveal(t.dataset.go,!t.closest(".panel"));return;}
+ if(t.classList.contains("bk")){if(moved)return;focusOn(t.dataset.id===sel?null:t.dataset.id);}
+});
+document.addEventListener("keydown",e=>{if(e.key==="Escape"&&sel)focusOn(null);});
+$("#nmDR").onclick=()=>setNames("dr");$("#nmMod").onclick=()=>setNames("mod");
+function setNames(v){names=v;$("#nmDR").setAttribute("aria-pressed",v==="dr");$("#nmMod").setAttribute("aria-pressed",v==="mod");try{localStorage.setItem("brg-names",v);}catch(e){}paintNames();paintState();fitNames();}
+$("#showRec").onchange=e=>{showRec=e.target.checked;chart.classList.toggle("showrec",showRec);};
+$("#find").addEventListener("change",e=>{const q=e.target.value.trim().toLowerCase();if(!q)return;
+ const b=BOOKS.find(b=>b.n.toLowerCase()===q||(b.m||"").toLowerCase()===q)||BOOKS.find(b=>b.n.toLowerCase().startsWith(q)||(b.m||"").toLowerCase().startsWith(q));
+ if(b){focusOn(b.id);reveal(b.id,true);e.target.value="";e.target.blur();}});
+
+// ---------- pan and zoom ----------
+// room beside the chart for the details panel, so any card can be scrolled clear of it
+const padR=()=>(!$("#panel").hidden&&innerWidth>700)?$("#panel").offsetWidth:0;
+const padB=()=>(!$("#panel").hidden&&innerWidth<=700)?$("#panel").offsetHeight:60;
+function setScale(s,ax,ay){
+ s=Math.min(1.6,Math.max(0.25,s));const old=scale;
+ const ox=(vp.scrollLeft+ax)/old,oy=(vp.scrollTop+ay)/old;
+ scale=s;stage.style.transform=`scale(${s})`;sizer.style.width=(W*s+padR())+"px";sizer.style.height=(H*s+padB())+"px";
+ vp.scrollLeft=ox*s-ax;vp.scrollTop=oy*s-ay;
+}
+const startScale=()=>Math.min(1,Math.max(0.5,vp.clientWidth/W));
+function goStart(){setScale(startScale(),0,0);const g=npos.gen;vp.scrollTo({left:Math.max(0,R.cx(g)*scale-vp.clientWidth/2),top:0});}
+function reveal(id,scrollPage){
+ if(scrollPage)chart.scrollIntoView({behavior:"smooth",block:"nearest"});
+ const n=npos[id],panelW=($("#panel").hidden||innerWidth<=700)?0:$("#panel").offsetWidth;
+ const sheet=innerWidth<=700?$("#panel").offsetHeight||0:0;
+ vp.scrollTo({left:R.cx(n)*scale-(vp.clientWidth-panelW)/2,top:R.cy(n)*scale-(vp.clientHeight-sheet)/2,behavior:"smooth"});
+}
+$("#zIn").onclick=()=>setScale(scale*1.2,vp.clientWidth/2,vp.clientHeight/2);
+$("#zOut").onclick=()=>setScale(scale/1.2,vp.clientWidth/2,vp.clientHeight/2);
+$("#zFit").onclick=()=>{setScale(Math.min(vp.clientWidth/W,vp.clientHeight/H),0,0);vp.scrollTo(0,0);};
+$("#zTop").onclick=goStart;
+vp.addEventListener("wheel",e=>{if(!(e.ctrlKey||e.metaKey))return;e.preventDefault();const r=vp.getBoundingClientRect();setScale(scale*Math.exp(-e.deltaY*0.0022),e.clientX-r.left,e.clientY-r.top);},{passive:false});
+let drag=null,moved=false;
+vp.addEventListener("pointerdown",e=>{if(e.pointerType!=="mouse"||e.button!==0)return;drag={x:e.clientX,y:e.clientY,l:vp.scrollLeft,t:vp.scrollTop};moved=false;});
+addEventListener("pointermove",e=>{if(!drag)return;const dx=e.clientX-drag.x,dy=e.clientY-drag.y;if(!moved&&Math.hypot(dx,dy)>5){moved=true;vp.classList.add("drag");}if(moved){vp.scrollLeft=drag.l-dx;vp.scrollTop=drag.t-dy;}});
+addEventListener("pointerup",e=>{if(!drag)return;const wasMoved=moved;drag=null;vp.classList.remove("drag");
+ if(!wasMoved&&!e.target.closest(".bk,.key,.lab a")&&e.target.closest("#vp")&&sel)focusOn(null);
+ setTimeout(()=>{moved=false;},0);});
+
+// ---------- marks: kept in this browser, and in the viewer's account where the page allows it ----------
+function saveLocal(){try{localStorage.setItem("brg-read",JSON.stringify([...read]));}catch(e){}}
+function loadLocal(){try{const v=JSON.parse(localStorage.getItem("brg-read")||"[]");if(Array.isArray(v))return new Set(v.filter(id=>by[id]));}catch(e){}return new Set();}
+let store={kind:"local",put:()=>{}};
+function toggleRead(id){const on=!read.has(id);on?read.add(id):read.delete(id);saveLocal();store.put(id,on);paintState();}
+async function connectAccount(){
+ try{
+  const c=window.claude;if(!c||!c.use)return;
+  const [db,user]=await Promise.all([c.use("db"),c.use("user")]);if(!db||!user)return;
+  const uid=await user.id();if(!uid)return;
+  const base="data/users/"+uid;
+  let first=true;
+  db.collection(base).onSnapshot(snap=>{
+   if(snap.metadata&&snap.metadata.fromCache)return;
+   const s=new Set();snap.docs.forEach(d=>{const v=d.data();if(v&&v.read&&by[v.book])s.add(v.book);});
+   if(first){first=false;const local=loadLocal();const extra=[...local].filter(id=>!s.has(id));
+    store={kind:"db",put:(id,on)=>{const d=db.doc(base+"/b_"+id);(on?d.set({book:id,read:true,at:Date.now()}):d.delete()).catch(()=>{$("#saveNote").textContent="Your account did not accept the last change; your marks are still kept in this browser.";});}};
+    $("#saveNote").textContent="Books you mark as read are saved to your account, so they follow you to other devices, and are also kept in this browser.";
+    if(extra.length&&!s.size){read=local;paintState();offerCopy(extra);return;}
+   }
+   read=s;saveLocal();paintState();
+  },()=>{});
+ }catch(e){}
+}
+function offerCopy(ids){
+ const w=$("#clearWrap");w.innerHTML=`<span class="small">${ids.length} marks are only in this browser.</span> <button class="btn" id="cpy">Save them to my account</button>`;
+ $("#cpy").onclick=()=>{ids.forEach(id=>store.put(id,true));paintState();};
+}
+
+// ---------- start ----------
+try{const v=localStorage.getItem("brg-names");if(v==="mod")names="mod";}catch(e){}
+$("#nmDR").setAttribute("aria-pressed",names==="dr");$("#nmMod").setAttribute("aria-pressed",names==="mod");
+read=loadLocal();
+paintNames();paintState();fitNames();
+if(document.fonts&&document.fonts.ready)document.fonts.ready.then(fitNames);
+requestAnimationFrame(goStart);
+addEventListener("resize",()=>{if(scale<startScale()*0.5)goStart();});
+setTimeout(()=>{const h=$("#hint");if(h)h.remove();},9000);
+connectAccount();
+}
+</script>
+</body>
+</html>
